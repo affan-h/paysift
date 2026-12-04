@@ -1,0 +1,110 @@
+{
+  "summary": {
+    "rows_in_file": 371986,
+    "payments_analysed": 220577,
+    "vendors": 25838,
+    "total_paid": 20441671557.67,
+    "start": "2025-01-02 00:00:00",
+    "end": "2026-11-30 00:00:00",
+    "payments_flagged": 16153,
+    "pct_payments_flagged": 7.32,
+    "amount_flagged": 4596764820.22,
+    "vendors_flagged": 3617,
+    "high_priority_vendors": 377
+  },
+  "headlines": [
+    "Analysed 220,577 payments to 25,838 vendors worth $20.44B, 02 Jan 2025 to 30 Nov 2026. 151,409 rows outside the best-covered period were left out by the data quality step.",
+    "16,153 payments (7.32%) worth $4.60B are exceptions for review, across 3,617 vendors; 377 vendors are High priority.",
+    "Top of the review list: AT AND T (score 182.9, 6 tests: Exact duplicate (same vendor, amount and date) (95); Possible split payment around approval limit (10)).",
+    "Flagged dollars are concentrated: 10 vendors hold 67% of them, led by MUNICIPAL EMPLOYEE PENSION FD ($1.44B).",
+    "5,652 payments repeat the same vendor, amount and date on a different payment document ($819.0M); most often for HERC RENTALS (812).",
+    "903 clusters of possible split payments (3,530 payments) sit under the 10,000 approval limit but add up past it.",
+    "Benford first-two-digit test on 219,949 amounts: MAD 0.0023 (Nonconformity). The biggest spike is amounts starting '50' (8,028 more than expected), led by 50.00 paid 5,554 times.",
+    "138 groups of near-identical vendor names, e.g. \"LAKESHORE RECYCLING SYSTEMS\" / \"LAKESHORE RECYCLING SYSTEM\".",
+    "No payments are dated on a weekend or US federal holiday."
+  ],
+  "tests": [
+    {
+      "test": "duplicate_exact",
+      "label": "Exact duplicate (same vendor, amount and date)",
+      "exceptions": 5652,
+      "vendors": 1042,
+      "amount": 818961428.17
+    },
+    {
+      "test": "round_amount",
+      "label": "Large round-number amount",
+      "exceptions": 4407,
+      "vendors": 1908,
+      "amount": 3016136000.0
+    },
+    {
+      "test": "split_payment",
+      "label": "Possible split payment around approval limit",
+      "exceptions": 3530,
+      "vendors": 482,
+      "amount": 19470120.009999998
+    },
+    {
+      "test": "vendor_outlier",
+      "label": "Unusually large for this vendor",
+      "exceptions": 1409,
+      "vendors": 381,
+      "amount": 1223297788.0499997
+    },
+    {
+      "test": "just_below_threshold",
+      "label": "Just below approval limit",
+      "exceptions": 1366,
+      "vendors": 272,
+      "amount": 13336709.59
+    },
+    {
+      "test": "duplicate_near",
+      "label": "Near duplicate (same vendor and amount within days)",
+      "exceptions": 968,
+      "vendors": 409,
+      "amount": 42310815.41
+    },
+    {
+      "test": "name_variant",
+      "label": "Similar vendor name (possible duplicate vendor record)",
+      "exceptions": 281,
+      "vendors": 281,
+      "amount": NaN
+    },
+    {
+      "test": "new_vendor_large",
+      "label": "New vendor with large first payment",
+      "exceptions": 220,
+      "vendors": 220,
+      "amount": 345823443.06999993
+    },
+    {
+      "test": "benford_vendor",
+      "label": "Vendor amounts do not follow Benford's Law",
+      "exceptions": 114,
+      "vendors": 114,
+      "amount": NaN
+    },
+    {
+      "test": "negative_amount",
+      "label": "Credit with no matching payment",
+      "exceptions": 40,
+      "vendors": 21,
+      "amount": 220703.73999999996
+    }
+  ],
+  "priority_counts": {
+    "Low": 2769,
+    "Medium": 471,
+    "High": 377
+  },
+  "timings": {
+    "map_and_quality": 4.13,
+    "row_tests": 1.46,
+    "name_variants": 9.11,
+    "benford": 0.77,
+    "total": 24.02
+  }
+}

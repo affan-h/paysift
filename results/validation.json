@@ -1,0 +1,178 @@
+{
+  "seed": 42,
+  "payments": 41870,
+  "vendors": 526,
+  "planted_rows": 254,
+  "row_tests": [
+    {
+      "test": "duplicate_exact",
+      "label": "Exact duplicate (same vendor, amount and date)",
+      "planted": 30,
+      "flagged": 30,
+      "true_positives": 30,
+      "flags_on_other_planted": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    {
+      "test": "duplicate_invoice",
+      "label": "Duplicate invoice number",
+      "planted": 59,
+      "flagged": 59,
+      "true_positives": 59,
+      "flags_on_other_planted": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    {
+      "test": "duplicate_near",
+      "label": "Near duplicate (same vendor and amount within days)",
+      "planted": 29,
+      "flagged": 29,
+      "true_positives": 29,
+      "flags_on_other_planted": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    {
+      "test": "split_payment",
+      "label": "Possible split payment around approval limit",
+      "planted": 60,
+      "flagged": 114,
+      "true_positives": 25,
+      "flags_on_other_planted": 0,
+      "precision": 0.219,
+      "recall": 0.417
+    },
+    {
+      "test": "just_below_threshold",
+      "label": "Just below approval limit",
+      "planted": 25,
+      "flagged": 179,
+      "true_positives": 24,
+      "flags_on_other_planted": 0,
+      "precision": 0.134,
+      "recall": 0.96
+    },
+    {
+      "test": "vendor_outlier",
+      "label": "Unusually large for this vendor",
+      "planted": 25,
+      "flagged": 82,
+      "true_positives": 21,
+      "flags_on_other_planted": 32,
+      "precision": 0.256,
+      "recall": 0.84
+    },
+    {
+      "test": "new_vendor_large",
+      "label": "New vendor with large first payment",
+      "planted": 10,
+      "flagged": 10,
+      "true_positives": 10,
+      "flags_on_other_planted": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    {
+      "test": "round_amount",
+      "label": "Large round-number amount",
+      "planted": 30,
+      "flagged": 31,
+      "true_positives": 30,
+      "flags_on_other_planted": 0,
+      "precision": 0.968,
+      "recall": 1.0
+    },
+    {
+      "test": "weekend_holiday",
+      "label": "Paid on a weekend or public holiday",
+      "planted": 25,
+      "flagged": 25,
+      "true_positives": 25,
+      "flags_on_other_planted": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    {
+      "test": "negative_amount",
+      "label": "Credit with no matching payment",
+      "planted": 20,
+      "flagged": 20,
+      "true_positives": 20,
+      "flags_on_other_planted": 0,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  ],
+  "vendor_tests": [
+    {
+      "test": "benford_vendor",
+      "label": "Vendor amounts do not follow Benford's Law",
+      "planted": 4,
+      "flagged": 4,
+      "true_positives": 4,
+      "precision": 1.0,
+      "recall": 1.0
+    },
+    {
+      "test": "name_variant",
+      "label": "Similar vendor name (possible duplicate vendor record)",
+      "planted": 24,
+      "flagged": 24,
+      "true_positives": 24,
+      "precision": 1.0,
+      "recall": 1.0
+    }
+  ],
+  "ranking": {
+    "vendors": 526,
+    "risky_vendors": 66,
+    "precision_at_10": 1.0,
+    "precision_at_25": 0.8,
+    "precision_at_50": 0.64,
+    "recall_at_66": 0.5,
+    "roc_auc": 0.916,
+    "high_priority_vendors": 13,
+    "high_priority_that_are_risky": 13
+  },
+  "split_tradeoff": [
+    {
+      "rule": "Each part under the limit, sum over it (7 days)",
+      "flagged": 5153,
+      "precision": 0.011643702697457792,
+      "recall": 1.0
+    },
+    {
+      "rule": "+ window 3 days",
+      "flagged": 3259,
+      "precision": 0.01564897207732433,
+      "recall": 0.85
+    },
+    {
+      "rule": "+ similar part sizes (max/min <= 1.5)",
+      "flagged": 1425,
+      "precision": 0.028771929824561403,
+      "recall": 0.6833333333333333
+    },
+    {
+      "rule": "+ unusual for vendor (Poisson p < 0.05) [default]",
+      "flagged": 114,
+      "precision": 0.21929824561403508,
+      "recall": 0.4166666666666667
+    },
+    {
+      "rule": "stricter: Poisson p < 0.01",
+      "flagged": 25,
+      "precision": 0.68,
+      "recall": 0.2833333333333333
+    }
+  ],
+  "runtime_seconds": {
+    "map_and_quality": 0.21,
+    "row_tests": 0.6,
+    "name_variants": 0.09,
+    "benford": 0.31,
+    "total": 1.52
+  }
+}

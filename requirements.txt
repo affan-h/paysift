@@ -1,0 +1,16 @@
+# Runtime (the web app, engine, API). Pinned to the versions the results were generated with.
+pandas==3.1.2
+numpy==2.5.5
+scipy==1.18.1
+duckdb==2.0.1
+rapidfuzz==3.14.7
+pydantic==2.14.4
+pyarrow==26.0.1
+xlsxwriter==3.3.5
+openpyxl==3.1.5
+streamlit==1.68.0
+plotly==7.2.0
+google-genai==3.7.0
+fastapi==0.165.1
+uvicorn==0.55.0
+python-multipart==0.0.34

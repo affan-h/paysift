@@ -1,0 +1,3 @@
+Snapshots downloaded 2026-12-04.
+chicago_payments.parquet: City of Chicago Payments (s4vu-giwb), payment-level rows only.
+kansas_city_2025.parquet: Kansas City MO Vendor Payments Calendar Year 2025 (u8bc-eqh2).

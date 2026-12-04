@@ -1,0 +1,251 @@
+"""Excel workbook for auditors.
+
+Auditors work in Excel, so the export is built to be worked in, not just
+read: every exception and vendor row has Reviewer / Status / Notes columns
+with a status dropdown, filters and frozen headers are on, and a Methodology
+sheet explains each test and the score so the workpaper stands on its own.
+"""
+
+from __future__ import annotations
+
+import io
+from datetime import datetime
+
+import pandas as pd
+
+from paysift.checks import TEST_LABELS, TEST_RATIONALE
+from paysift.config import AnalysisConfig
+from paysift.insights import headline_findings, test_summary
+from paysift.pipeline import AnalysisResult
+
+STATUSES = ["Not started", "In review", "Explained - no issue", "Escalated", "Closed"]
+REVIEW_COLS = ["Reviewer", "Status", "Review notes"]
+
+TEST_SETTINGS = {
+    "duplicate_exact": lambda c: "Same vendor key, amount and date; different payment document",
+    "duplicate_invoice": lambda c: "Normalised invoice number per vendor",
+    "duplicate_near": lambda c: f"Within {c.near_duplicate_days} days; amount >= {c.materiality:,.0f}; "
+                                f"excludes amounts paid 4+ times",
+    "split_payment": lambda c: f"Limit {c.approval_threshold:,.0f}; window {c.split_window_days} days; parts "
+                               f">= {c.split_min_fraction:.0%} of limit; max/min <= {c.split_max_ratio}; "
+                               f"Poisson p < {c.split_max_probability}",
+    "just_below_threshold": lambda c: f"Within {c.just_below_band:.0%} under {c.approval_threshold:,.0f}; "
+                                      f"{c.just_below_min_count}+ per vendor",
+    "vendor_outlier": lambda c: f"Modified z > {c.outlier_z} on log amount; {c.outlier_min_history}+ payments; "
+                                f"amount >= {c.materiality:,.0f}",
+    "new_vendor_large": lambda c: f"First payment above P{c.new_vendor_percentile * 100:.0f}; first seen > "
+                                  f"{c.new_vendor_grace_days} days after data start",
+    "benford_vendor": lambda c: f"{c.benford_min_count}+ payments; P95/P5 >= 100; MAD > 0.015 and > chance "
+                                f"(99%)",
+    "name_variant": lambda c: f"token_sort_ratio >= {c.name_similarity:.0f}; same digits",
+    "round_amount": lambda c: f"Multiple of {c.round_amount_unit:,.0f}; amount >= {c.round_amount_min:,.0f}",
+    "weekend_holiday": lambda c: "Saturday, Sunday or US federal holiday",
+    "negative_amount": lambda c: "No same-amount payment in prior 90 days; payment does not net positive",
+}
+
+
+def methodology_frame(cfg: AnalysisConfig) -> pd.DataFrame:
+    w = cfg.weights.model_dump()
+    return pd.DataFrame([
+        {"Test": TEST_LABELS[t], "Why it matters": TEST_RATIONALE[t], "Settings used": TEST_SETTINGS[t](cfg),
+         "Weight (points)": w[t]}
+        for t in TEST_LABELS
+    ])
+
+
+def _write_table(writer, df: pd.DataFrame, sheet: str, fmts: dict, widths: dict | None = None,
+                 review: bool = False, start_row: int = 0) -> None:
+    df = df.copy()
+    if review:
+        for c in REVIEW_COLS:
+            df[c] = ""
+        df["Status"] = STATUSES[0]
+    df.to_excel(writer, sheet_name=sheet, index=False, startrow=start_row)
+    ws = writer.sheets[sheet]
+    wb = writer.book
+    header = wb.add_format({"bold": True, "bg_color": "#1F3A5F", "font_color": "white", "text_wrap": True,
+                            "valign": "top", "border": 1})
+    for i, col in enumerate(df.columns):
+        ws.write(start_row, i, col, header)
+        width = (widths or {}).get(col, min(max(len(str(col)) + 2, 12), 40))
+        ws.set_column(i, i, width, fmts.get(col))
+    n = len(df)
+    if n:
+        ws.autofilter(start_row, 0, start_row + n, len(df.columns) - 1)
+    ws.freeze_panes(start_row + 1, 1)
+    if review and n:
+        s = df.columns.get_loc("Status")
+        ws.data_validation(start_row + 1, s, start_row + n, s, {"validate": "list", "source": STATUSES})
+
+
+def build_workbook(result: AnalysisResult, title: str = "PaySift review") -> bytes:
+    buf = io.BytesIO()
+    cfg = result.config
+    with pd.ExcelWriter(buf, engine="xlsxwriter", datetime_format="yyyy-mm-dd", date_format="yyyy-mm-dd") as w:
+        wb = w.book
+        money = wb.add_format({"num_format": "#,##0.00"})
+        pct = wb.add_format({"num_format": "0.0"})
+        wrap = wb.add_format({"text_wrap": True, "valign": "top"})
+        bold = wb.add_format({"bold": True})
+        h1 = wb.add_format({"bold": True, "font_size": 16, "font_color": "#1F3A5F"})
+        note = wb.add_format({"italic": True, "font_color": "#7A4B00", "text_wrap": True})
+
+        # ---- Summary
+        ws = wb.add_worksheet("Summary")
+        w.sheets["Summary"] = ws
+        ws.set_column(0, 0, 34)
+        ws.set_column(1, 1, 110, wrap)
+        ws.write(0, 0, title, h1)
+        ws.write(1, 0, f"Generated {datetime.now():%Y-%m-%d %H:%M} by PaySift")
+        ws.merge_range(2, 0, 2, 1, "Every flagged item is an exception for review: a reason to look, "
+                       "not a finding of fraud or error.", note)
+        s = result.summary
+        facts = [
+            ("Rows in file", f"{s['rows_in_file']:,}"),
+            ("Payments analysed", f"{s['payments_analysed']:,}"),
+            ("Period", f"{s['start']:%Y-%m-%d} to {s['end']:%Y-%m-%d}"),
+            ("Vendors", f"{s['vendors']:,}"),
+            ("Total paid", f"{s['total_paid']:,.2f}"),
+            ("Payments flagged", f"{s['payments_flagged']:,} ({s['pct_payments_flagged']}%)"),
+            ("Amount flagged", f"{s['amount_flagged']:,.2f}"),
+            ("Vendors flagged / High priority", f"{s['vendors_flagged']:,} / {s['high_priority_vendors']:,}"),
+            ("Approval limit used", f"{cfg.approval_threshold:,.0f} (set this to your organisation's limit)"),
+        ]
+        r = 4
+        for k, v in facts:
+            ws.write(r, 0, k, bold)
+            ws.write(r, 1, v)
+            r += 1
+        r += 1
+        ws.write(r, 0, "Headline findings", bold)
+        for f in headline_findings(result):
+            ws.write(r, 1, f)
+            r += 1
+        r += 1
+        ws.write(r, 0, "Column mapping used", bold)
+        for field, col in result.mapping.items():
+            ws.write(r, 1, f"{field} <- {col}")
+            r += 1
+        r += 1
+        ws.write(r, 0, "Sheets", bold)
+        for name, desc in [
+            ("Vendor Ranking", "Vendors ordered by risk score, with review columns"),
+            ("Exceptions", "Every flagged payment with the reason, filterable by test"),
+            ("Score Breakdown", "How each vendor's score was built, test by test"),
+            ("Tests Summary", "Exceptions, vendors and dollars per test"),
+            ("Data Quality", "Checks run before analysis"),
+            ("Name Variants", "Groups of near-identical vendor names"),
+            ("Benford", "First-two-digit distribution vs Benford's Law, with chart"),
+            ("Methodology", "What each test does, settings used and weights"),
+        ]:
+            ws.write(r, 1, f"{name}: {desc}")
+            r += 1
+
+        # ---- Vendor ranking
+        vr = result.vendor_ranking.rename(columns={
+            "rank": "Rank", "vendor": "Vendor", "risk_score": "Risk score", "priority": "Priority",
+            "tests_triggered": "Tests triggered", "reasons": "Reasons (hits)", "flagged_payments": "Flagged payments",
+            "flagged_amount": "Flagged amount", "payments": "Payments", "total_paid": "Total paid",
+            "pct_of_vendor_spend_flagged": "% of vendor spend flagged", "test_points": "Test points",
+            "materiality_points": "Materiality points", "raw_names": "Names as recorded"})
+        _write_table(w, vr, "Vendor Ranking",
+                     {"Flagged amount": money, "Total paid": money, "% of vendor spend flagged": pct,
+                      "Reasons (hits)": wrap},
+                     {"Vendor": 38, "Reasons (hits)": 70, "Names as recorded": 40, "Review notes": 40},
+                     review=True)
+        ws = w.sheets["Vendor Ranking"]
+        if len(vr):
+            pcol = vr.columns.get_loc("Priority")
+            for label, color in [("High", "#F8CBAD"), ("Medium", "#FFE699"), ("Low", "#E2EFDA")]:
+                ws.conditional_format(1, pcol, len(vr), pcol, {"type": "cell", "criteria": "==",
+                                                              "value": f'"{label}"',
+                                                              "format": wb.add_format({"bg_color": color})})
+            scol = vr.columns.get_loc("Risk score")
+            ws.conditional_format(1, scol, len(vr), scol, {"type": "data_bar", "bar_color": "#5B8DB8"})
+
+        # ---- Exceptions with payment details
+        exc = result.exceptions.copy()
+        details = [c for c in ["row_id", "vendor_raw", "payment_id", "invoice_number", "department",
+                               "reference", "payment_method", "description"] if c in result.payments.columns]
+        exc = exc.merge(result.payments[details], on="row_id", how="left")
+        exc.insert(1, "Test", exc["test"].map(TEST_LABELS))
+        rank = result.vendor_ranking.set_index("vendor")["rank"]
+        exc.insert(0, "Vendor rank", exc["vendor"].map(rank).astype("Int64"))
+        exc = exc.drop(columns="test").sort_values(["Vendor rank", "Test", "date"])
+        exc = exc.rename(columns={"vendor": "Vendor", "row_id": "Source row", "date": "Date", "amount": "Amount",
+                                  "group_key": "Group", "detail": "Why flagged", "vendor_raw": "Vendor as recorded",
+                                  "payment_id": "Payment ID", "invoice_number": "Invoice", "department": "Department",
+                                  "reference": "Reference", "payment_method": "Method",
+                                  "description": "Description"})
+        _write_table(w, exc, "Exceptions", {"Amount": money, "Why flagged": wrap},
+                     {"Vendor": 32, "Test": 34, "Why flagged": 60, "Vendor as recorded": 32, "Review notes": 40},
+                     review=True)
+
+        # ---- Score breakdown
+        bd = result.score_breakdown.copy()
+        bd["test"] = bd["test_label"]
+        _write_table(w, bd.drop(columns="test_label").rename(columns={
+            "vendor": "Vendor", "test": "Test", "hits": "Hits", "weight": "Weight", "points": "Points"}),
+            "Score Breakdown", {}, {"Vendor": 38, "Test": 50})
+
+        ts = test_summary(result).drop(columns="test").rename(columns={
+            "label": "Test", "exceptions": "Exceptions", "vendors": "Vendors", "amount": "Amount"})
+        _write_table(w, ts, "Tests Summary", {"Amount": money}, {"Test": 55})
+
+        dq = result.data_quality.rename(columns={"check": "Check", "status": "Status", "count": "Rows",
+                                                 "pct": "% of rows", "detail": "Detail"})
+        _write_table(w, dq, "Data Quality", {"Detail": wrap}, {"Check": 50, "Detail": 100})
+
+        nv = result.name_variants.rename(columns={
+            "cluster_id": "Group", "vendor": "Vendor (cleaned)", "payments": "Payments", "total": "Total paid",
+            "raw_names": "Names as recorded", "best_match_score": "Similarity"})
+        _write_table(w, nv, "Name Variants", {"Total paid": money}, {"Vendor (cleaned)": 40, "Names as recorded": 50},
+                     review=True)
+
+        # ---- Benford with a native Excel chart
+        bt = result.benford_digits
+        if not bt.empty:
+            b = bt.rename(columns={"digits": "First two digits", "count": "Count", "observed": "Observed",
+                                   "expected": "Benford expected", "z": "z", "excess_count": "Excess count"})
+            ws_name = "Benford"
+            _write_table(w, b, ws_name, {"Observed": wb.add_format({"num_format": "0.00%"}),
+                                         "Benford expected": wb.add_format({"num_format": "0.00%"})},
+                         start_row=3)
+            ws = w.sheets[ws_name]
+            ws.write(0, 0, f"MAD {result.benford_mad:.4f}: {result.benford_conformity} "
+                           f"(Nigrini first-two-digit cut-offs 0.0012 / 0.0018 / 0.0022)", bold)
+            ws.write(1, 0, f"{result.benford_n:,} amounts of 10 or more")
+            n = len(b)
+            chart = wb.add_chart({"type": "column"})
+            chart.add_series({"name": "Observed", "categories": [ws_name, 4, 0, 3 + n, 0],
+                              "values": [ws_name, 4, 2, 3 + n, 2], "fill": {"color": "#5B8DB8"}, "gap": 30})
+            line = wb.add_chart({"type": "line"})
+            line.add_series({"name": "Benford expected", "categories": [ws_name, 4, 0, 3 + n, 0],
+                             "values": [ws_name, 4, 3, 3 + n, 3], "line": {"color": "#C0504D", "width": 2}})
+            chart.combine(line)
+            chart.set_title({"name": "First two digits: observed vs Benford"})
+            chart.set_y_axis({"num_format": "0%"})
+            chart.set_size({"width": 900, "height": 380})
+            chart.set_legend({"position": "top"})
+            ws.insert_chart("H4", chart)
+            if not result.benford_spikes.empty:
+                sp = result.benford_spikes.rename(columns={
+                    "digits": "Digits", "count": "Count", "excess_count": "Excess", "z": "z",
+                    "most_common_amounts": "Most common amounts"})
+                sp.to_excel(w, sheet_name=ws_name, index=False, startrow=25, startcol=7)
+                ws.write(24, 7, "Most over-represented digit pairs and the amounts behind them", bold)
+
+        _write_table(w, methodology_frame(cfg), "Methodology", {"Why it matters": wrap, "Settings used": wrap},
+                     {"Test": 40, "Why it matters": 80, "Settings used": 50})
+        ws = w.sheets["Methodology"]
+        r = len(TEST_LABELS) + 3
+        for line_ in [
+            "Risk score = sum over tests of weight x (1 + min(1, log10(hits))) + materiality points.",
+            f"Materiality points = up to {cfg.materiality_points:.0f}, by the vendor's flagged dollars "
+            "(percentile rank among flagged vendors).",
+            "Priority: High >= 75, Medium >= 40, otherwise Low.",
+            "Vendor names are compared after removing case, punctuation and legal suffixes (Inc, LLC, Co...).",
+        ]:
+            ws.write(r, 0, line_)
+            r += 1
+    return buf.getvalue()
