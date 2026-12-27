@@ -7,3 +7,5 @@ __pycache__/
 data/raw/
 SPEC.md
 .DS_Store
+.coverage
+.ruff_cache/

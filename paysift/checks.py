@@ -110,6 +110,8 @@ def _sql(con: duckdb.DuckDBPyConnection, query: str, test: str) -> pd.DataFrame:
 # ------------------------------------------------------------------ row tests
 
 
+# 1. EXACT DUPLICATE. Same vendor, same amount, same day, but two payment documents.
+# Why: it is the most common way money gets paid twice.
 def duplicate_exact(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     """Same vendor, amount and date.
 
@@ -147,6 +149,9 @@ def duplicate_exact(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     """, "duplicate_exact")
 
 
+# 2. DUPLICATE INVOICE. The same invoice number paid twice to one vendor.
+# Numbers are cleaned first, so 'INV-0042' and '42' count as the same invoice.
+# Why: retyping an invoice number slightly differently gets past most system checks.
 def duplicate_invoice(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     if "invoice_number" not in cols:
         return _empty()
@@ -176,6 +181,9 @@ def duplicate_invoice(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     """, "duplicate_invoice")
 
 
+# 3. NEAR DUPLICATE. Same vendor and amount, a few days apart (14 by default).
+# Amounts paid 4+ times are skipped because they are probably rent or subscriptions.
+# Why: an unpaid-looking invoice is often sent, and paid, a second time.
 def duplicate_near(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     days = int(cfg.near_duplicate_days)
     return _sql(con, f"""
@@ -200,6 +208,8 @@ def duplicate_near(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     """, "duplicate_near")
 
 
+# 4. SPLIT PAYMENT. Payments that are each under the approval limit but add up past it.
+# Why: splitting one purchase into parts is a known way to avoid needing approval.
 def split_payment(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     """Payments to one vendor, each under the limit, that together exceed it.
 
@@ -260,6 +270,8 @@ def split_payment(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     return out[EXCEPTION_COLUMNS]
 
 
+# 5. JUST BELOW THE LIMIT. A vendor with 2+ payments within 5% under the approval limit.
+# Why: amounts chosen to stay under a limit tend to repeat.
 def just_below_threshold(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     """Repeated amounts just under the limit (one on its own is weak evidence)."""
     t = float(cfg.approval_threshold)
@@ -276,6 +288,8 @@ def just_below_threshold(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFra
     """, "just_below_threshold")
 
 
+# 6. ROUND AMOUNT. Large exact multiples of 1,000.
+# Why: real invoices rarely come out perfectly round; estimates and made-up amounts often do.
 def round_amount(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     unit, mn = float(cfg.round_amount_unit), float(cfg.round_amount_min)
     return _sql(con, f"""
@@ -285,6 +299,9 @@ def round_amount(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     """, "round_amount")
 
 
+# 7. UNUSUALLY LARGE. A payment far above what this vendor is normally paid.
+# It compares with the vendor's median, which one huge payment cannot distort.
+# Why: it can be a typing mistake (an extra zero) or a payment to the wrong vendor.
 def vendor_outlier(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     # Modified z-score (Iglewicz & Hoaglin 1993) on log10(amount):
     #   z = 0.6745 * (x - median) / MAD
@@ -313,6 +330,8 @@ def vendor_outlier(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     """, "vendor_outlier")
 
 
+# 8. NEW VENDOR, LARGE FIRST PAYMENT. The first payment is in the top 5% of all payments.
+# Why: there is no history to compare it with, and fake vendors look like this.
 def new_vendor_large(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     return _sql(con, f"""
         WITH bounds AS (
@@ -332,6 +351,8 @@ def new_vendor_large(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     """, "new_vendor_large")
 
 
+# 9. WEEKEND OR HOLIDAY. Payments dated when the office is normally closed.
+# Why: they may have skipped the normal approval process.
 def weekend_holiday(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     return _sql(con, """
         SELECT vendor, row_id, date, amount, NULL AS group_key,
@@ -341,6 +362,8 @@ def weekend_holiday(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     """, "weekend_holiday")
 
 
+# 10. UNMATCHED CREDIT. Money back from a vendor with no matching payment in the last 90 days.
+# Why: it may be a refund recorded against the wrong vendor, or recorded twice.
 def negative_amount(con, cfg: AnalysisConfig, cols: set[str]) -> pd.DataFrame:
     """Credits with no matching original payment.
 
@@ -387,6 +410,9 @@ ROW_TESTS: dict[str, Callable] = {
 # ------------------------------------------------------------------ vendor tests
 
 
+# 11. BENFORD'S LAW. In natural amounts, about 30% start with 1 and only 5% with 9.
+# This flags vendors whose amounts are far from that pattern.
+# Why: invented amounts rarely follow it (but fixed price lists don't either).
 def benford_vendor_exceptions(pay: pd.DataFrame, cfg: AnalysisConfig) -> tuple[pd.DataFrame, pd.DataFrame]:
     vb = vendor_benford(pay, cfg.benford_min_count)
     bad = vb[vb["conformity"] == "Nonconformity"]
@@ -401,6 +427,8 @@ def benford_vendor_exceptions(pay: pd.DataFrame, cfg: AnalysisConfig) -> tuple[p
     return (exc if len(exc) else _empty()), vb
 
 
+# 12. SIMILAR VENDOR NAME. Two vendor names that are almost identical.
+# Why: one vendor recorded twice can hide duplicate payments, or a look-alike fake vendor.
 def name_variant_exceptions(variants: pd.DataFrame) -> pd.DataFrame:
     if variants.empty:
         return _empty()

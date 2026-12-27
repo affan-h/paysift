@@ -34,6 +34,43 @@ def test_summary(result: AnalysisResult) -> pd.DataFrame:
     return g.sort_values("exceptions", ascending=False).reset_index(drop=True)
 
 
+# One plain-English sentence per test. {n} is the number of flags, {payments} is "payment" or "payments".
+PLAIN_REASONS = {
+    "duplicate_exact": "{n} {payments} repeated the same amount on the same day, on a different payment document. "
+                       "The vendor may have been paid twice.",
+    "duplicate_invoice": "{n} {payments} used an invoice number that had already been paid.",
+    "duplicate_near": "{n} {payments} repeated the same amount within {near_days} days. "
+                      "The invoice may have been submitted again.",
+    "split_payment": "{n} {payments} stayed under the {limit} approval limit but added up past it within "
+                     "{split_days} days. A purchase may have been split to avoid approval.",
+    "just_below_threshold": "{n} {payments} came in just under the {limit} approval limit.",
+    "vendor_outlier": "{n} {payments} {were} far larger than this vendor is normally paid.",
+    "new_vendor_large": "The first payment to this vendor was unusually large, with no history to compare it to.",
+    "benford_vendor": "The first digits of its amounts do not follow the usual pattern (Benford's Law). "
+                      "Fixed prices can also cause this.",
+    "name_variant": "Its name is almost identical to another vendor's, so it may be recorded twice.",
+    "round_amount": "{n} large {payments} had a perfectly round amount, which is rare for real invoices.",
+    "weekend_holiday": "{n} {payments} {were} dated on a weekend or public holiday.",
+    "negative_amount": "{n} {credits} had no matching earlier payment.",
+}
+
+
+def plain_reasons(result: AnalysisResult, vendor: str) -> list[str]:
+    """Why a vendor was flagged, in plain English, with the most important reason first."""
+    cfg = result.config
+    rows = result.score_breakdown[result.score_breakdown["vendor"] == vendor]
+    reasons = []
+    for row in rows.sort_values("points", ascending=False).to_dict(orient="records"):
+        n = int(row["hits"])
+        sentence = PLAIN_REASONS[row["test"]].format(
+            n=f"{n:,}", payments="payment" if n == 1 else "payments", credits="credit" if n == 1 else "credits",
+            were="was" if n == 1 else "were",
+            limit=f"${cfg.approval_threshold:,.0f}", near_days=cfg.near_duplicate_days,
+            split_days=cfg.split_window_days)
+        reasons.append(sentence)
+    return reasons
+
+
 def headline_findings(result: AnalysisResult) -> list[str]:
     s = result.summary
     e, r = result.exceptions, result.vendor_ranking
