@@ -308,7 +308,7 @@ def accuracy(config: AnalysisConfig) -> None:
              "The list tells a reviewer where to look first. It does not replace looking.")
     st.write("**Checked against real duplicates:** two cities record the credits they got back for duplicate payments. "
              f"PaySift found {real['found']} of the {real['both']} confirmed duplicates where both payments are in the "
-             "file. It mostly misses invoices paid again under a different invoice number.")
+             "file. It still misses small ones, ones more than 30 days apart, and amounts the vendor bills regularly.")
 
     def percent(label: str, meaning: str):
         return st.column_config.NumberColumn(label, format="%.0f%%", help=meaning)

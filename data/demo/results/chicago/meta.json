@@ -72,9 +72,9 @@
   "benford_conformity": "Nonconformity",
   "benford_n": 190117,
   "timings": {
-    "map_and_quality": 21.89,
-    "name_matching": 32.06,
-    "tests_and_ranking": 56.81,
-    "total": 114.26
+    "map_and_quality": 7.92,
+    "name_matching": 12.08,
+    "tests_and_ranking": 11.53,
+    "total": 32.59
   }
 }
