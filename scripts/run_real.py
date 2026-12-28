@@ -30,7 +30,7 @@ def main(keys: list[str] | None = None) -> None:
         ds = DATASETS[key]
         raw = load_raw(key)
         result = run_analysis(raw, ds.mapping, AnalysisConfig(),
-                              restrict_to_coverage=key != "synthetic", today=SNAPSHOT_DATE)
+                              restrict_to_coverage=not ds.whole_file, today=SNAPSHOT_DATE)
         save_result(result, RESULTS_DIR / key)
         md = findings_markdown(result, f"Findings: {ds.title}", f"Source: {ds.source}\n\n{ds.notes}")
         (ROOT / "results" / f"findings_{key}.md").write_text(md)

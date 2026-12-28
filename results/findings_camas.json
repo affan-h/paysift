@@ -1,0 +1,125 @@
+{
+  "summary": {
+    "rows_in_file": 87257,
+    "lines_analysed": 87252,
+    "payments_analysed": 22267,
+    "vendors": 2402,
+    "total_paid": 224082256.83,
+    "institution_paid": 93023436.06,
+    "placeholder_payments": 0,
+    "placeholder_paid": 0.0,
+    "start": "2018-12-31 00:00:00",
+    "end": "2023-06-21 00:00:00",
+    "payments_flagged": 619,
+    "payments_several_signals": 63,
+    "pct_payments_flagged": 2.78,
+    "amount_flagged": 17261770.68,
+    "amount_flagged_institutions": 93226.35,
+    "vendors_flagged": 210,
+    "high_priority_vendors": 62
+  },
+  "headlines": [
+    "619 of 22,267 payments (2.78%) are on the review list. 63 of them were flagged by several tests, so start there.",
+    "For ordinary vendors that is $17.2M of $131.1M paid (13.1%). Pension funds, banks and public bodies are counted separately: $93.2K of $93.0M.",
+    "62 of 2,402 vendors are High priority. Start with EVERGREEN HOSPITALITY, which triggered 3 of the 12 tests.",
+    "Ten vendors hold 91% of the flagged vendor money, led by ROTSCHY ($9.7M).",
+    "14 payments repeat the same vendor, amount and day as another payment, most often for EATWELL CAMAS (1).",
+    "1 groups of payments stay under the $10,000 approval limit but add up past it.",
+    "5 groups of vendors have almost identical names, such as DE NORA WATER TECHNOLOGIES and DENORA WATER TECHNOLOGIES."
+  ],
+  "tests": [
+    {
+      "test": "duplicate_invoice",
+      "label": "Duplicate invoice number",
+      "type": "main",
+      "exceptions": 531,
+      "vendors": 118,
+      "amount": 2752482.54
+    },
+    {
+      "test": "duplicate_near",
+      "label": "Near duplicate (same vendor and amount within days)",
+      "type": "main",
+      "exceptions": 176,
+      "vendors": 100,
+      "amount": 690379.8200000001
+    },
+    {
+      "test": "vendor_outlier",
+      "label": "Unusually large for this vendor",
+      "type": "main",
+      "exceptions": 169,
+      "vendors": 59,
+      "amount": 16165736.66
+    },
+    {
+      "test": "duplicate_exact",
+      "label": "Exact duplicate (same vendor, amount and date)",
+      "type": "main",
+      "exceptions": 14,
+      "vendors": 14,
+      "amount": 54363.549999999996
+    },
+    {
+      "test": "split_payment",
+      "label": "Possible split payment around approval limit",
+      "type": "main",
+      "exceptions": 2,
+      "vendors": 1,
+      "amount": 11400.0
+    },
+    {
+      "test": "negative_amount",
+      "label": "Credit with no matching payment",
+      "type": "supporting",
+      "exceptions": 83,
+      "vendors": 61,
+      "amount": 37669.96000000001
+    },
+    {
+      "test": "new_vendor_large",
+      "label": "New vendor with large first payment",
+      "type": "supporting",
+      "exceptions": 78,
+      "vendors": 78,
+      "amount": 8916378.120000001
+    },
+    {
+      "test": "round_amount",
+      "label": "Large round-number amount",
+      "type": "supporting",
+      "exceptions": 52,
+      "vendors": 30,
+      "amount": 1606000.0
+    },
+    {
+      "test": "just_below_threshold",
+      "label": "Just below approval limit",
+      "type": "supporting",
+      "exceptions": 49,
+      "vendors": 14,
+      "amount": 477253.42
+    },
+    {
+      "test": "weekend_holiday",
+      "label": "Paid on a weekend or public holiday",
+      "type": "supporting",
+      "exceptions": 15,
+      "vendors": 9,
+      "amount": 1817432.0799999998
+    },
+    {
+      "test": "name_variant",
+      "label": "Similar vendor name (possible duplicate vendor record)",
+      "type": "supporting",
+      "exceptions": 10,
+      "vendors": 10,
+      "amount": NaN
+    }
+  ],
+  "priority_counts": {
+    "Low": 151,
+    "Medium": 150,
+    "High": 62
+  }
+}

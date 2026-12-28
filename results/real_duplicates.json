@@ -4,6 +4,30 @@
   "both": 40,
   "found": 21,
   "flagged": 2090,
-  "unseen_both": 2,
-  "unseen_found": 2
+  "cities": [
+    {
+      "city": "Corona, CA",
+      "payments": 202671,
+      "confirmed": 49,
+      "both": 24,
+      "found": 12,
+      "flagged": 1638
+    },
+    {
+      "city": "Camas, WA",
+      "payments": 22267,
+      "confirmed": 25,
+      "both": 16,
+      "found": 9,
+      "flagged": 452
+    },
+    {
+      "city": "Baton Rouge, LA",
+      "payments": 318530,
+      "confirmed": 3,
+      "both": 2,
+      "found": 2,
+      "flagged": 3968
+    }
+  ]
 }

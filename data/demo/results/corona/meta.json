@@ -1,0 +1,52 @@
+{
+  "config": {
+    "approval_threshold": 10000.0,
+    "materiality": 1000.0,
+    "near_duplicate_min": 250.0,
+    "invoice_amount_tolerance": 0.05,
+    "near_duplicate_days": 30,
+    "split_window_days": 5,
+    "split_min_fraction": 0.25,
+    "split_max_probability": 0.005,
+    "just_below_band": 0.05,
+    "just_below_min_count": 2,
+    "round_amount_unit": 1000.0,
+    "round_amount_min": 5000.0,
+    "outlier_min_history": 10,
+    "outlier_z": 3.5,
+    "new_vendor_grace_days": 60,
+    "new_vendor_percentile": 0.95,
+    "name_similarity": 92.0,
+    "standing_price_days": 3,
+    "normal_day_share": 0.5
+  },
+  "mapping": {
+    "vendor": "vendor",
+    "amount": "amount",
+    "date": "payment_date",
+    "payment_id": "payment_id",
+    "invoice_number": "invoice_id",
+    "department": "department",
+    "description": "description"
+  },
+  "coverage": {
+    "start": "2015-07-01 00:00:00",
+    "end": "2026-06-30 00:00:00",
+    "excluded_rows": 0,
+    "low_months": [
+      "2016-08"
+    ]
+  },
+  "window_applied": false,
+  "rows_in_file": 574353,
+  "rows_excluded": 0,
+  "benford_mad": 0.002503840683102944,
+  "benford_conformity": "Nonconformity",
+  "benford_n": 200954,
+  "timings": {
+    "map_and_quality": 3.86,
+    "name_matching": 4.31,
+    "tests_and_ranking": 6.83,
+    "total": 15.91
+  }
+}
