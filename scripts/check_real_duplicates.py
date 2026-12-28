@@ -7,8 +7,8 @@ open data, for example "CREDIT FOR DUPLICATE PAYMENT". Each credit like that is 
 question is: did PaySift flag that payment, using only the payments made before the credit?
 
 The near-duplicate rule was improved after looking at what it missed in Corona and Camas, so those two are no
-longer a fair exam. Baton Rouge was only scored once the rules were final. Downloads go to data/raw (not in the repo).
-Writes results/real_duplicates.md and .json.
+longer a fair exam. Baton Rouge was only scored once the rules were final. Its file goes to data/raw (not in the repo).
+Writes results/real_duplicates.md, .json and .csv (one row per confirmed duplicate, shown in the app).
 """
 
 from __future__ import annotations
@@ -27,21 +27,14 @@ sys.path.insert(0, str(ROOT))
 
 import pandas as pd  # noqa: E402
 
-from paysift import run_analysis  # noqa: E402
+from paysift import AnalysisConfig, run_analysis  # noqa: E402
+from paysift.demo import DATASETS, load_raw  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
-CITIES = {
-    "Corona, CA": ("corstat.coronaca.gov", "mdmf-aswt",
-                   {"vendor": "vendor", "amount": "amount", "date": "payment_date", "payment_id": "payment_id",
-                    "invoice_number": "invoice_id", "department": "department", "description": "description"}),
-    "Camas, WA": ("cityofcamas.demo.socrata.com", "y49c-bs9k",
-                  {"vendor": "vendor_name", "amount": "amount", "date": "date", "payment_id": "check_number",
-                   "invoice_number": "invoice_no", "department": "department", "description": "description"}),
-    "Baton Rouge, LA": ("data.brla.gov", "7qhq-wwsg",
-                        {"vendor": "vendor_name", "amount": "line_item_amount", "date": "check_date",
-                         "payment_id": "check_number", "invoice_number": "invoice_number",
-                         "description": "line_item_desc"}),
-}
+BATON_ROUGE = ("data.brla.gov", "7qhq-wwsg",
+               {"vendor": "vendor_name", "amount": "line_item_amount", "date": "check_date",
+                "payment_id": "check_number", "invoice_number": "invoice_number", "description": "line_item_desc"})
+CITIES = {"Corona, CA": "corona", "Camas, WA": "camas", "Baton Rouge, LA": None}  # city: demo dataset, if bundled
 UNSEEN = "Baton Rouge, LA"  # not used to choose any rule
 CONFIRMED = re.compile(r"DUP(?:LICATE|L)?\.? *(?:PAY|PMT|PYMT|INV|CHECK|CK)|PAID TWICE|PD TWICE|"
                        r"DOUBLE *(?:PAY|PMT|PD|PAID)", re.I)
@@ -87,27 +80,54 @@ def confirmed_duplicates(result, raw: pd.DataFrame, mapping: dict) -> pd.DataFra
     pairs = pairs[(pairs["date_paid"] <= pairs["date"]) & (pairs["date_paid"] >= pairs["date"] - pd.DateOffset(years=2))]
     copies = pairs.groupby(["vendor", "payment", "invoice", "date"])["payment_paid"].nunique()
     credits["both_in_file"] = credits.set_index(["vendor", "payment", "invoice", "date"]).index.map(copies).fillna(0) >= 2
+    billed = invoices.groupby(["vendor", "amount"])["date"].nunique()
+    credits["days_billed"] = pd.MultiIndex.from_frame(credits[["vendor", "amount"]]).map(billed).fillna(0)
     return credits
 
 
+def explain(c) -> str:
+    """Why a confirmed duplicate was not found, in words."""
+    cfg = AnalysisConfig()
+    reasons = []
+    if c.days_billed >= cfg.standing_price_days:
+        reasons.append("The vendor bills this amount regularly")
+    if c.amount < cfg.near_duplicate_min:
+        reasons.append(f"Under ${cfg.near_duplicate_min:,.0f}")
+    return ". ".join(reasons) or f"More than {cfg.near_duplicate_days} days apart"
+
+
 def check(city: str) -> dict:
-    domain, dataset, mapping = CITIES[city]
-    raw = download(domain, dataset, list(dict.fromkeys(mapping.values())))
+    if CITIES[city]:
+        raw, mapping = load_raw(CITIES[city]), DATASETS[CITIES[city]].mapping
+    else:
+        domain, dataset, mapping = BATON_ROUGE
+        raw = download(domain, dataset, list(mapping.values()))
     result = run_analysis(raw, mapping, restrict_to_coverage=False)
     credits = confirmed_duplicates(result, raw, mapping)
     flags = result.exceptions[result.exceptions["test"].isin(DUPLICATE_TESTS)]
 
-    def flagged(c) -> bool:
-        return bool(((flags["vendor"] == c.vendor) & ((flags["amount"] - c.amount).abs() < 0.01)
-                     & flags["date"].between(c.date - pd.DateOffset(years=2), c.date)).any())
+    def why(c) -> str | None:
+        """PaySift's reason for flagging this payment before the credit, or None if it did not."""
+        hits = flags[(flags["vendor"] == c.vendor) & ((flags["amount"] - c.amount).abs() < 0.01)
+                     & flags["date"].between(c.date - pd.DateOffset(years=2), c.date)]
+        return None if hits.empty else hits.iloc[0]["detail"]
 
-    credits["found"] = [flagged(c) for c in credits.itertuples()]
+    credits["why"] = [why(c) for c in credits.itertuples()]
+    credits["found"] = credits["why"].notna()
     return {"city": city, "payments": len(result.payments), "duplicate_flags": flags["row_id"].nunique(),
             "credits": credits}
 
 
 def main() -> None:
     runs = [check(c) for c in CITIES]
+    cases = pd.concat([r["credits"].assign(city=r["city"]) for r in runs], ignore_index=True)
+    cases["result"] = cases["found"].map({True: "Found", False: "Missed"}).where(cases["both_in_file"], "Can't be checked")
+    cases["explanation"] = [c.why if c.result == "Found" else explain(c) if c.result == "Missed"
+                            else "The two payments can't be matched in the file" for c in cases.itertuples()]
+    cases["order"] = cases["result"].map({"Found": 0, "Missed": 1, "Can't be checked": 2})
+    cases = cases.sort_values(["city", "order", "amount"], ascending=[True, True, False])
+    cases[["city", "result", "vendor", "amount", "date", "text", "explanation"]].to_csv(
+        ROOT / "results" / "real_duplicates.csv", index=False)
     rows = []
     for r in runs:
         c = r["credits"]
@@ -123,7 +143,7 @@ def main() -> None:
 Generated by `scripts/check_real_duplicates.py`.
 
 **In Corona and Camas, PaySift found {s.found} of the {s.both} confirmed duplicates where both payments are in the
-file ({s.found / s.both:.0%}).** The first version of the rules found 12. I improved the near-duplicate rule after
+file ({s.found / s.both:.0%}).** The rules before this check found 12. I improved the near-duplicate rule after
 seeing what it missed in these two cities, so this is not an independent score.
 
 **In {UNSEEN}, which was not used to choose any rule, it found {unseen.found} of {unseen.both}.** That is a good sign, but
@@ -147,7 +167,7 @@ How to read this:
 """
     (ROOT / "results" / "real_duplicates.md").write_text(text)
     (ROOT / "results" / "real_duplicates.json").write_text(json.dumps(
-        {k: int(v) for k, v in s.items()} | {"unseen_both": int(unseen.both), "unseen_found": int(unseen.found)}, indent=2))
+        {k: int(v) for k, v in s.items()} | {"cities": total.to_dict(orient="records")}, indent=2, default=int))
     print(text)
 
 

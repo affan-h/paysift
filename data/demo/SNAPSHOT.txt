@@ -1,3 +1,5 @@
 Snapshots downloaded 2026-12-04.
 chicago_payments.parquet: City of Chicago Payments (s4vu-giwb), payment-level rows only.
 kansas_city_2025.parquet: Kansas City MO Vendor Payments Calendar Year 2025 (u8bc-eqh2).
+corona_payments.parquet: City of Corona, CA vendor payments (mdmf-aswt), downloaded 2026-12-28.
+camas_payments.parquet: City of Camas, WA vendor payments (y49c-bs9k), downloaded 2026-12-28.

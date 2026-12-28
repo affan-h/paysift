@@ -1,0 +1,133 @@
+{
+  "summary": {
+    "rows_in_file": 574353,
+    "lines_analysed": 574353,
+    "payments_analysed": 202671,
+    "vendors": 17541,
+    "total_paid": 3037440680.86,
+    "institution_paid": 794574569.82,
+    "placeholder_payments": 0,
+    "placeholder_paid": 0.0,
+    "start": "2015-07-02 00:00:00",
+    "end": "2026-06-30 00:00:00",
+    "payments_flagged": 5291,
+    "payments_several_signals": 283,
+    "pct_payments_flagged": 2.61,
+    "amount_flagged": 269260191.08,
+    "amount_flagged_institutions": 1238603.83,
+    "vendors_flagged": 1205,
+    "high_priority_vendors": 289
+  },
+  "headlines": [
+    "5,291 of 202,671 payments (2.61%) are on the review list. 283 of them were flagged by several tests, so start there.",
+    "For ordinary vendors that is $268.0M of $2.24B paid (11.9%). Pension funds, banks and public bodies are counted separately: $1.2M of $794.6M.",
+    "289 of 17,541 vendors are High priority. Start with LENNAR HOMES OF CA, which triggered 5 of the 12 tests.",
+    "Ten vendors hold 80% of the flagged vendor money, led by CALPERS ($93.1M).",
+    "152 payments repeat the same vendor, amount and day as another payment, most often for COUNTY OF RIVERSIDE (41).",
+    "15 groups of payments stay under the $10,000 approval limit but add up past it.",
+    "169 groups of vendors have almost identical names, such as ARANTINE HILLS HOLDING and ARANTINE HILLS HOLDINGS."
+  ],
+  "tests": [
+    {
+      "test": "vendor_outlier",
+      "label": "Unusually large for this vendor",
+      "type": "main",
+      "exceptions": 3657,
+      "vendors": 533,
+      "amount": 252146835.89000002
+    },
+    {
+      "test": "duplicate_near",
+      "label": "Near duplicate (same vendor and amount within days)",
+      "type": "main",
+      "exceptions": 1238,
+      "vendors": 536,
+      "amount": 10581444.67
+    },
+    {
+      "test": "duplicate_invoice",
+      "label": "Duplicate invoice number",
+      "type": "main",
+      "exceptions": 790,
+      "vendors": 405,
+      "amount": 12749201.71
+    },
+    {
+      "test": "duplicate_exact",
+      "label": "Exact duplicate (same vendor, amount and date)",
+      "type": "main",
+      "exceptions": 152,
+      "vendors": 67,
+      "amount": 1305156.6900000002
+    },
+    {
+      "test": "split_payment",
+      "label": "Possible split payment around approval limit",
+      "type": "main",
+      "exceptions": 44,
+      "vendors": 14,
+      "amount": 254422.19000000006
+    },
+    {
+      "test": "duplicate_lookalike",
+      "label": "Same amount paid to a look-alike vendor record",
+      "type": "main",
+      "exceptions": 6,
+      "vendors": 3,
+      "amount": 47192.18
+    },
+    {
+      "test": "round_amount",
+      "label": "Large round-number amount",
+      "type": "supporting",
+      "exceptions": 1121,
+      "vendors": 463,
+      "amount": 70202000.0
+    },
+    {
+      "test": "just_below_threshold",
+      "label": "Just below approval limit",
+      "type": "supporting",
+      "exceptions": 508,
+      "vendors": 143,
+      "amount": 4951144.3100000005
+    },
+    {
+      "test": "new_vendor_large",
+      "label": "New vendor with large first payment",
+      "type": "supporting",
+      "exceptions": 362,
+      "vendors": 362,
+      "amount": 74765386.53
+    },
+    {
+      "test": "name_variant",
+      "label": "Similar vendor name (possible duplicate vendor record)",
+      "type": "supporting",
+      "exceptions": 343,
+      "vendors": 343,
+      "amount": NaN
+    },
+    {
+      "test": "negative_amount",
+      "label": "Credit with no matching payment",
+      "type": "supporting",
+      "exceptions": 331,
+      "vendors": 253,
+      "amount": 247251.88
+    },
+    {
+      "test": "weekend_holiday",
+      "label": "Paid on a weekend or public holiday",
+      "type": "supporting",
+      "exceptions": 52,
+      "vendors": 6,
+      "amount": 20145226.099999994
+    }
+  ],
+  "priority_counts": {
+    "Low": 1108,
+    "Medium": 930,
+    "High": 289
+  }
+}

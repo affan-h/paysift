@@ -1,0 +1,78 @@
+city,result,vendor,amount,date,text,explanation
+"Baton Rouge, LA",Found,S S PRO TRUCK,686.59,2021-06-10,CREDIT MEMO - PAID TWICE W CK XXXXXX39,"Same amount paid to this vendor 7 days earlier, in row 48739"
+"Baton Rouge, LA",Found,GRAINGER,409.94,2023-02-03,DUP INV PAID,"Same amount paid to this vendor 13 days earlier, in row 18629"
+"Baton Rouge, LA",Can't be checked,TOTAL TIRE SOLUTIONS,203.92,2026-09-15,CREDIT FOR DOUBLE PAYMENT,The two payments can't be matched in the file
+"Camas, WA",Found,CLARK COUNTY TREASURER,6943.0,2022-02-07,Liquor Profits & Excise Tax 2021 w Dup pymt reversal CI035401,"Invoice ""CI035401 CRESA"" matches invoice ""CI035401"", already paid in row 44470"
+"Camas, WA",Found,CLARK COUNTY TREASURER,1605.41,2020-08-17,CREDIT for Duplicate Pymt Inv CI016506,"Invoice ""CI016506"" matches invoice ""CI016506"", already paid in row 9369"
+"Camas, WA",Found,CLARK COUNTY TREASURER,364.02,2020-10-05,Duplicate Pymt Credit for CI017674 - Garlic Mustard Ctrl,"Same amount paid to this vendor 22 days earlier, in row 3221"
+"Camas, WA",Found,H D FOWLER,301.37,2019-10-07,Credit-Duplicate Payment (Parts),"Invoice ""I5224479"" matches invoice ""I5224479"", already paid in row 31505"
+"Camas, WA",Found,HACH,283.54,2019-11-04,Credit Memo-Fluoride Reagent Set-Double Payment,"Same amount paid to this vendor 2 days earlier, in row 20804"
+"Camas, WA",Found,GRAINGER,281.84,2021-07-19,Credit for Duplicate pymt in May 2021 (Gloves/PPE),"Same amount paid to this vendor 14 days earlier, in row 29844"
+"Camas, WA",Found,CIT FIRST CITIZENS BANK AND TRUST,125.44,2021-07-19,CREDIT KC368 C#900-0287453-002 duplicate pymt Inv 37573215 CC,"Invoice ""37573215 CC"" matches invoice ""37573215 CC"", already paid in row 51018"
+"Camas, WA",Found,UNIFIRST,90.98,2021-02-01,Double Payment on INV 2861701 - credit on account #1540608 WWTP,"Invoice ""2861701"" matches invoice ""2861701"", already paid in row 17"
+"Camas, WA",Found,H D FOWLER,19.38,2020-03-16,Double Payment on Invoice I5322981,"Invoice ""I5322981"" matches invoice ""I5322981 OPS"", already paid in row 31580"
+"Camas, WA",Missed,MILLER PAINT,102.0,2022-10-03,Credit for Duplicate Payment 33132904-CR,Under $250
+"Camas, WA",Missed,UNIFIRST,53.64,2022-05-16,Credit for Duplicate Payments 2022,The vendor bills this amount regularly. Under $250
+"Camas, WA",Missed,UNIFIRST,53.64,2022-05-16,Credit for Duplicate Payment 2022,The vendor bills this amount regularly. Under $250
+"Camas, WA",Missed,UNIFIRST,53.64,2022-05-16,Credit for Duplicate Payment 2022,The vendor bills this amount regularly. Under $250
+"Camas, WA",Missed,UNIFIRST,53.64,2022-05-16,Credit for Duplicate Payment 2022,The vendor bills this amount regularly. Under $250
+"Camas, WA",Missed,UNIFIRST,48.68,2022-05-16,Credit for Duplicate Payment 2022,The vendor bills this amount regularly. Under $250
+"Camas, WA",Missed,UNIFIRST,48.68,2022-05-16,Credit for Duplicate Payment 2022,The vendor bills this amount regularly. Under $250
+"Camas, WA",Can't be checked,CLARK COUNTY TREASURER,7596.6,2020-08-17,CREDIT for Duplicate Pymt Inv CI016489,The two payments can't be matched in the file
+"Camas, WA",Can't be checked,WSP USA,3044.97,2023-04-03,Credit for duplicate payment,The two payments can't be matched in the file
+"Camas, WA",Can't be checked,CLARK COUNTY TREASURER,926.46,2023-03-06,CREDIT - Duplicate Pymt NPDES Pet Waste Campaign,The two payments can't be matched in the file
+"Camas, WA",Can't be checked,INGRAM LIBRARY SERVICES,739.33,2020-08-03,Credit for duplicate payments.,The two payments can't be matched in the file
+"Camas, WA",Can't be checked,WAXIE SANITARY SUPPLY,259.02,2020-06-15,Credit for double paymentr on invoice 79003674,The two payments can't be matched in the file
+"Camas, WA",Can't be checked,MINUTEMAN PRESS,118.54,2019-04-15,Credit Memo - invoice 30857 double payment,The two payments can't be matched in the file
+"Camas, WA",Can't be checked,ROTSCHY,18.0,2020-03-02,Credit for Double payment on #343271,The two payments can't be matched in the file
+"Camas, WA",Can't be checked,ROTSCHY,18.0,2020-03-02,Credit for Double payment on #344500,The two payments can't be matched in the file
+"Camas, WA",Can't be checked,EBSCO INFORMATIONAL SERVICES,0.58,2023-01-17,Credit for Duplicate Payment.,The two payments can't be matched in the file
+"Corona, CA",Found,DOWNS ENERGY,32285.92,2021-12-29,CREDIT FOR DUPLICATE PAYMENT,"Same amount paid to this vendor 6 days earlier, in row 306216"
+"Corona, CA",Found,SANCON ENGINEERING,23360.0,2016-05-06,CREDIT-DUPLICATE PAYMENT,"Invoice ""25127"" matches invoice ""25127"", already paid in row 36236"
+"Corona, CA",Found,RAFTELIS FINANCIAL CONSULTANTS,5120.0,2016-07-01,DUPLICATE PYMT INV CRCA150709,"Same amount paid to this vendor 7 days earlier, in row 45150"
+"Corona, CA",Found,HICKS AND HARTWICK,2795.0,2022-07-21,DUPLICATE PYMT FOR 7808,"Invoice ""7808"" matches invoice ""7808"", already paid in row 313307"
+"Corona, CA",Found,DOWNS ENERGY,2456.15,2018-03-16,DUP PYMT INV 0228496IN,"Same amount paid to this vendor 21 days earlier, in row 117478"
+"Corona, CA",Found,AIRGAS USA,1770.15,2020-08-28,FY19/20 DOUBLE PAY 9099327491,"Invoice ""9099327491"" matches invoice ""9099327491"", already paid in row 223191"
+"Corona, CA",Found,MCAVOY AND MARKHAM ENGINEERING,1512.76,2024-09-12,DUP INV M26691-M26991,"Same amount paid to this vendor 7 days earlier, in row 458661"
+"Corona, CA",Found,VERIZON WIRELESS,1101.59,2021-05-06,CREDIT FROM DOUBLE PAYMENT,"Same amount paid to this vendor 14 days earlier, in row 260494"
+"Corona, CA",Found,JOHNSON POWER SYSTEMS,606.61,2017-04-21,DUP PYMT OF INV & PROFORM INV,"Same amount paid to this vendor 14 days earlier, in row 74441"
+"Corona, CA",Found,APPLIED INDUSTRIAL TECHNOLOGIES,553.37,2015-11-25,DUPLICATE PYMT INV 7006094327,"Invoice ""7006094327"" matches invoice ""7006094327"", already paid in row 12228"
+"Corona, CA",Found,DANIEL FARIAS JR,420.0,2022-11-03,DUPLICATE PMT-INV 7028,"Invoice ""7028"" matches invoice ""7028"", already paid in row 349212"
+"Corona, CA",Found,GRAINGER,335.26,2024-04-18,DUPLICATE PAYMENT,"Invoice ""9912510949"" matches invoice ""9912510949"", already paid in row 416906"
+"Corona, CA",Missed,ENTERPRISE FLEET MANAGEMENT,10875.0,2024-01-04,CM FOR DUPLICATE PMT-26DB86,The vendor bills this amount regularly
+"Corona, CA",Missed,BITLYCOM,5000.0,2024-08-15,REFUND FOR DUPLICATE PAYMENT,More than 30 days apart
+"Corona, CA",Missed,FERGUSON ENTERPRISES,707.95,2020-10-30,DOUBLE PAY FOR 8122670-LAST FY,More than 30 days apart
+"Corona, CA",Missed,OLIN CHLOR ALKALI PRODUCTS,409.5,2023-08-10,CM DUPLICATE PAYMENT 8/19/2021,The vendor bills this amount regularly
+"Corona, CA",Missed,CORONA COMMUNITY VETERINARY HOSPITAL,280.0,2019-12-13,A129458 CREDIT FOR DUP PAYMENT,The vendor bills this amount regularly
+"Corona, CA",Missed,EWING IRRIGATION PRODUCTS,182.04,2020-07-02,CR DOUBLE PAY 9450265&11392054,The vendor bills this amount regularly. Under $250
+"Corona, CA",Missed,INTERNATIONAL INSTITUTE OF MUNCIPAL,110.0,2019-11-19,Refund IIMC Double Payment -PR,The vendor bills this amount regularly. Under $250
+"Corona, CA",Missed,CORONA COMMUNITY VETERINARY HOSPITAL,75.0,2015-08-21,DUPLICATE PYMT OF INV# 144768,The vendor bills this amount regularly. Under $250
+"Corona, CA",Missed,GENERAL LOGISTICS SYSTEMS US,68.72,2021-05-27,CREDIT MEMO-DOUBLE PAY 4268803,Under $250
+"Corona, CA",Missed,GANAHL LUMBER,48.29,2018-01-19,DUP PYMT INVOICE K223493,Under $250
+"Corona, CA",Missed,KME FIRE APPARATUS,39.77,2017-03-10,DUP PYMT INVOICE CA539043,Under $250
+"Corona, CA",Missed,GRAINGER,12.53,2018-08-03,DUP PYMT INV 9708932430,Under $250
+"Corona, CA",Can't be checked,ANDREWS ELECTRIC,9516.73,2016-03-11,DUP PYMT INV 102917 & 102949,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,ANDREWS ELECTRIC,7803.47,2016-03-11,DUP PYMT INV 102913 & 102948,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,ROYAL INDUSTRIAL SOLUTIONS,5783.6,2021-09-15,CREDIT DUP INV-2-IN STR L/T FL,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,AQUA BEN,4538.43,2021-03-18,DOUBLE PAY CM FOR INV 41706,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,JOHNSON POWER SYSTEMS,4111.96,2017-04-21,DUP PYMT OF INV & PROFORM INV,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,HYPERTECHNOLOGIE CIARA IN,3473.44,2021-11-15,REFUND FOR DUPLICATE PAYMENT,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,ROYAL INDUSTRIAL SOLUTIONS,3178.61,2021-08-05,0.375MB- CR MEMO DUP PYMT,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,UNITED RENTALS NORTHWEST,2764.66,2015-10-16,CREDIT-DUP PYMT #128409777-001,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,CONE ZONE INC A,902.25,2018-01-19,DUP PYMT INV 10017026,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,CONSOLIDATED ELECTRICAL DISTRIBUTORS,895.81,2019-10-18,DUP PAYMENT INV 610200,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,C WELLS PIPELINE MATERIALS,834.84,2015-10-16,DUPLICATE PYMT INV000049565,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,QUINN POWER SYSTEMS,583.55,2018-06-08,DUP PAYMENT PCA00029127 & CC,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,BANK OF AMERICA NA,535.8,2026-03-15,DUPLICATE PAYMENT CREDIT,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,TRIPAC MARKETING,512.46,2019-01-18,DUP PYMT OF INV 5738333,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,FERGUSON ENTERPRISES,502.15,2016-01-08,DUPLICATE PYMT INV 0723113,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,CONSOLIDATED ELECTRICAL DISTRIBUTORS,267.06,2016-12-09,DUP PAYMENT INVOICE 576343,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,CONSOLIDATED ELECTRICAL DISTRIBUTORS,213.35,2019-10-18,DUP PAYMENT INV 610279,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,ENTENMANN ROVIN,191.45,2018-06-22,Refund of Duplicate Payment,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,FARRIS ENTERPRISES,154.8,2015-07-24,CREDIT FOR DUPLICATE PAYMENT,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,FERGUSON ENTERPRISES,141.35,2016-01-08,DUPLICATE PYMT INV 0350083,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,FERGUSON ENTERPRISES,119.66,2016-01-08,DUPLICATE PYMT INV 0637541,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,IN ADLERHORST INTERNATIO,84.05,2020-02-18,Inv #103352 Paid Twice-Credit,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,FERGUSON ENTERPRISES,53.76,2016-01-08,DUPLICATE PYMT INV 0739027,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,FERGUSON ENTERPRISES,31.03,2016-01-08,DUPLICATE PYMT INV 0643921,The two payments can't be matched in the file
+"Corona, CA",Can't be checked,CINTAS,12.14,2017-05-12,DUP PAYMENT INV150755592,The two payments can't be matched in the file

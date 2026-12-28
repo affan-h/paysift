@@ -25,6 +25,8 @@ class DemoDataset:
     mapping: dict
     source: str
     notes: str
+    whole_file: bool = False        # use every month, without looking for incomplete ones
+    known_duplicates: bool = False  # the city labels credits it got back for duplicate payments
 
 
 DATASETS = {
@@ -56,6 +58,28 @@ DATASETS = {
               "city's real spend. Most credit lines are pension-trustee wire netting and contract retainage "
               "inside payments that still net positive; these are treated as routine.",
     ),
+    "corona": DemoDataset(
+        key="corona",
+        title="Corona, CA (known duplicates)",
+        file="corona_payments.parquet",
+        mapping={"vendor": "vendor", "amount": "amount", "date": "payment_date", "payment_id": "payment_id",
+                 "invoice_number": "invoice_id", "department": "department", "description": "description"},
+        source="https://corstat.coronaca.gov/d/mdmf-aswt",
+        notes="Vendor payments with invoice numbers. The city labels some credits as money returned for a duplicate "
+              "payment, so for those the right answer is known.",
+        whole_file=True, known_duplicates=True,
+    ),
+    "camas": DemoDataset(
+        key="camas",
+        title="Camas, WA (known duplicates)",
+        file="camas_payments.parquet",
+        mapping={"vendor": "vendor_name", "amount": "amount", "date": "date", "payment_id": "check_number",
+                 "invoice_number": "invoice_no", "department": "department", "description": "description"},
+        source="https://cityofcamas.demo.socrata.com/d/y49c-bs9k",
+        notes="Vendor payments with invoice numbers. The city labels some credits as money returned for a duplicate "
+              "payment, so for those the right answer is known.",
+        whole_file=True, known_duplicates=True,
+    ),
     "synthetic": DemoDataset(
         key="synthetic",
         title="Synthetic ledger with planted problems",
@@ -65,6 +89,7 @@ DATASETS = {
         source="scripts/validate.py (seed 301)",
         notes="Made-up data with known problems planted in it, used to measure accuracy. "
               "See results/validation.md.",
+        whole_file=True,
     ),
 }
 

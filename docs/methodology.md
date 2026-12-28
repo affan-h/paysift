@@ -140,7 +140,7 @@ The made-up ledgers have no contract numbers, so the contract rule is not part o
 
 ## Checked against real duplicates
 
-When a vendor is paid twice and gives the money back, some cities write that on the credit, for example "DUP PAYMENT INVOICE". I treated each one as a confirmed duplicate and checked whether PaySift had flagged it. Full detail: [results/real_duplicates.md](../results/real_duplicates.md).
+When a vendor is paid twice and gives the money back, some cities write that on the credit, for example "DUP PAYMENT INVOICE". I treated each one as a confirmed duplicate and checked whether PaySift had flagged it. Both cities are in the live demo with a tab listing every case. Full detail: [results/real_duplicates.md](../results/real_duplicates.md).
 
 | Corona, CA and Camas, WA | Previous version | This version |
 |---|---:|---:|

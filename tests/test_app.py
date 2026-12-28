@@ -14,9 +14,20 @@ APP = str(Path(__file__).resolve().parents[1] / "streamlit_app.py")
 @pytest.mark.parametrize("dataset", list(DATASETS))
 def test_every_dataset_opens(dataset):
     app = AppTest.from_file(APP, default_timeout=60).run()
-    app.sidebar.radio[0].set_value(dataset).run()
+    app.radio(key="dataset").set_value(dataset).run()
     assert not app.exception
     assert app.header[0].value == DATASETS[dataset].title
+
+
+def test_pages_are_separate_and_the_dataset_choice_is_kept():
+    app = AppTest.from_file(APP, default_timeout=60).run()
+    app.radio(key="dataset").set_value("camas").run()
+    assert "Known duplicates" in [t.label for t in app.tabs]
+    for page in ("How accurate is it?", "Upload your file"):
+        app.radio(key="page").set_value(page).run()
+        assert not app.exception and app.header[0].value == page and not app.tabs
+    app.radio(key="page").set_value("Review payments").run()
+    assert app.header[0].value == DATASETS["camas"].title
 
 
 def test_every_flagged_vendor_has_a_plain_english_reason():

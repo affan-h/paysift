@@ -1,7 +1,10 @@
 """PaySift web app.   Run with: streamlit run streamlit_app.py
 
-The page has five tabs, one function each:
-    overview  ->  vendors to review  ->  payments to review  ->  how accurate is it?  ->  upload your file
+The sidebar has three pages:
+    Review payments      pick a dataset, then: overview, vendors to review, payments to review
+                         (and known duplicates, for the two cities that label them)
+    How accurate is it?  results on real confirmed duplicates and on made-up ledgers
+    Upload your file     run PaySift on your own payments
 
 The analysis itself lives in the paysift/ package. This file only shows it.
 Colours and charts are in app_style.py.
@@ -35,7 +38,8 @@ from paysift.mapping import suggest_mapping
 from paysift.scoring import review_list
 
 ROOT = Path(__file__).resolve().parent
-TABS = ["Overview", "Vendors to review", "Payments to review", "How accurate is it?", "Upload your file"]
+REVIEW, ACCURACY, UPLOAD = PAGES = ["Review payments", "How accurate is it?", "Upload your file"]
+TABS = ["Overview", "Vendors to review", "Payments to review"]
 DOLLARS = st.column_config.NumberColumn(format="dollar")
 AI_LIMIT = 10  # Gemini requests per visit, so one visitor cannot use up a shared key
 
@@ -53,7 +57,7 @@ def saved_result(key: str):
                    max_entries=6)
 def rerun_demo(key: str, settings: str):
     config = AnalysisConfig(**json.loads(settings))
-    return run_analysis(load_raw(key), DATASETS[key].mapping, config, restrict_to_coverage=key != "synthetic")
+    return run_analysis(load_raw(key), DATASETS[key].mapping, config, restrict_to_coverage=not DATASETS[key].whole_file)
 
 
 def get_result(dataset: str, config: AnalysisConfig):
@@ -78,38 +82,50 @@ def ai_allowed() -> bool:
 # ------------------------------------------------------------------ sidebar
 
 
-def sidebar() -> tuple[str, AnalysisConfig, str | None]:
-    """Dataset picker and settings. Returns (dataset, config, Gemini key)."""
+def sidebar() -> tuple[str, str, AnalysisConfig, str | None]:
+    """Page, dataset and settings. Returns (page, dataset, config, Gemini key)."""
+    # Streamlit forgets a widget that is not on the page, so keep the choices when switching pages
+    for name in ("dataset", *(f"set_{f}" for f in AnalysisConfig.model_fields), "gemini_key"):
+        if name in st.session_state:
+            st.session_state[name] = st.session_state[name]
     st.logo(ROOT / "docs" / "images" / "logo.svg", size="large")
     names = {key: ds.title for key, ds in DATASETS.items()}
     if "upload" in st.session_state:
         names["upload"] = f"Your file: {st.session_state['upload']['name']}"
     with st.sidebar:
-        dataset = st.radio("Dataset", list(names), format_func=names.get, key="dataset")
+        page = st.radio("Page", PAGES, key="page")
+        dataset = st.session_state.get("dataset", next(iter(names)))
+        if page == REVIEW:
+            dataset = st.radio("Dataset", list(names), format_func=names.get, key="dataset")
+        if page == ACCURACY:  # these results are fixed, so there is nothing to set
+            return page, dataset, AnalysisConfig(), None
         with st.expander("Settings"):
             d = AnalysisConfig()
             config = AnalysisConfig(
                 approval_threshold=st.number_input(
-                    "Approval limit ($)", 100.0, 1e9, d.approval_threshold, step=500.0,
+                    "Approval limit ($)", 100.0, 1e9, d.approval_threshold, step=500.0, key="set_approval_threshold",
                     help="Payments above this need sign-off. The public datasets do not state one, "
                          "so 10,000 is an assumption."),
                 materiality=st.number_input(
-                    "Ignore small amounts below ($)", 0.0, 1e9, d.materiality, step=100.0,
+                    "Ignore small amounts below ($)", 0.0, 1e9, d.materiality, step=100.0, key="set_materiality",
                     help="Applies to look-alike vendor payments and unusually large payments."),
                 near_duplicate_min=st.number_input(
-                    "Ignore near duplicates below ($)", 0.0, 1e9, d.near_duplicate_min, step=50.0),
-                near_duplicate_days=st.slider("Near-duplicate window (days)", 1, 60, d.near_duplicate_days),
-                split_window_days=st.slider("Split-payment window (days)", 0, 14, d.split_window_days),
+                    "Ignore near duplicates below ($)", 0.0, 1e9, d.near_duplicate_min, step=50.0,
+                    key="set_near_duplicate_min"),
+                near_duplicate_days=st.slider("Near-duplicate window (days)", 1, 60, d.near_duplicate_days,
+                                              key="set_near_duplicate_days"),
+                split_window_days=st.slider("Split-payment window (days)", 0, 14, d.split_window_days,
+                                            key="set_split_window_days"),
             )
             try:
                 saved_key = st.secrets.get("GEMINI_API_KEY")
             except FileNotFoundError:  # no secrets file: the AI helpers are optional
                 saved_key = None
-            typed_key = st.text_input("Gemini API key (optional)", type="password",
+            typed_key = st.text_input("Gemini API key (optional)", type="password", key="gemini_key",
                                       help="Only used to suggest next steps in the memo and to help match columns. "
                                            "No payment data is sent. The key is not stored.")
         st.caption("A flag is a reason to look, never a finding of fraud.")
-    return dataset, config, get_api_key(typed_key or saved_key)
+    return page, dataset, config, get_api_key(typed_key or saved_key)
 
 
 # ------------------------------------------------------------------ tab 1: overview
@@ -285,17 +301,62 @@ def exceptions_table(flags: pd.DataFrame) -> None:
                                 "detail": st.column_config.TextColumn("why it was flagged", width="large")})
 
 
-# ------------------------------------------------------------------ tab 4: accuracy
+# ------------------------------------------------------------------ tab 4: known duplicates (two cities only)
 
 
-def accuracy(config: AnalysisConfig) -> None:
+def known_duplicates(city: str) -> None:
+    cases = real_cases()
+    cases = cases[cases["city"] == city]
+    n = cases["result"].value_counts()
+    found, missed, unclear = (int(n.get(r, 0)) for r in ("Found", "Missed", "Can't be checked"))
+    st.markdown(f"#### PaySift found {found} of {found + missed} confirmed duplicates that can be checked.")
+    st.write("When a vendor was paid twice and gave the money back, the city wrote that on the credit. So for these "
+             "payments the right answer is known, and PaySift can be checked against it.")
+    st.dataframe(cases[["result", "vendor", "amount", "explanation", "text", "date"]], hide_index=True, height=560,
+                 column_config={"amount": DOLLARS, "date": st.column_config.DateColumn("money returned",
+                                                                                       format="YYYY-MM-DD"),
+                                "text": "what the city wrote",
+                                "explanation": st.column_config.TextColumn("why found or missed", width="large")})
+    st.caption(f"For {unclear} more, the two payments can't be matched in the file, for example when one was made by card. "
+               "Results use the default settings.")
+
+
+@st.cache_data(show_spinner=False)
+def real_cases() -> pd.DataFrame:
+    return pd.read_csv(ROOT / "results" / "real_duplicates.csv", parse_dates=["date"])
+
+
+# ------------------------------------------------------------------ page: accuracy
+
+
+def accuracy() -> None:
     v = json.loads((ROOT / "results" / "validation.json").read_text())
     real = json.loads((ROOT / "results" / "real_duplicates.json").read_text())
     review, ranked, tests = v["review_list"], v["vendors"], pd.DataFrame(v["tests"])
-    st.write(f"Real payments rarely come with an answer key. So PaySift was tested on {v['ledgers']} made-up ledgers with "
-             f"{v['planted']:,} problems planted among {v['payments']:,} payments. They also contain innocent "
-             "look-alikes, such as round retainers and invoices paid in instalments. None were used to choose the rules. "
-             "These results do not change with the dataset you pick.")
+    st.header("How accurate is it?")
+    st.write("PaySift was checked in two ways: on real duplicate payments that cities confirmed, and on made-up ledgers "
+             "with problems planted in them.")
+
+    st.subheader("1. Real duplicate payments")
+    st.markdown(f"**It found {real['found']} of the {real['both']} duplicates confirmed by Corona and Camas.** Before "
+                "this check it found 12. These two cities label the credits they got back for duplicate payments, so the "
+                "right answer is known. Open either one under *Review payments* to see every case.")
+    used = {"Corona, CA": "Improving the rules", "Camas, WA": "Improving the rules",
+            "Baton Rouge, LA": "Final check only, never used to improve the rules"}
+    st.dataframe(pd.DataFrame(real["cities"]).assign(used=lambda d: d["city"].map(used))[
+        ["city", "payments", "both", "found", "used"]], hide_index=True,
+        column_config={"payments": st.column_config.NumberColumn(format="localized"), "both": "confirmed duplicates",
+                       "used": "used for"})
+    st.write("Because the rules were improved on Corona and Camas, their score is not independent. Baton Rouge is, but two "
+             "cases are too few to prove much. PaySift still misses duplicates that are small, more than 30 days apart, "
+             "or for an amount the vendor bills regularly.")
+    st.caption("Payment files from Richmond, VA and Fulton County, GA were also used to find and fix weaknesses. "
+               "They don't say which payments were duplicates, so there is no score for them.")
+
+    st.subheader("2. Made-up ledgers with planted problems")
+    st.write(f"Real files only confirm duplicates. To check all 12 tests, PaySift was run on {v['ledgers']} made-up ledgers "
+             f"with {v['planted']:,} problems planted among {v['payments']:,} payments. They also contain innocent "
+             "look-alikes, such as round retainers and invoices paid in instalments. None were used to choose the rules.")
     c = st.columns(4)
     card(c[0], "Correct: several signals", f"{review['several_precision']:.0%}", f"{review['several']:,} payments")
     card(c[1], "Correct: whole list", f"{review['precision']:.0%}", f"{review['base_rate']:.1%} at random")
@@ -306,9 +367,6 @@ def accuracy(config: AnalysisConfig) -> None:
     st.write("Payments with several signals are the reliable part of the list. Most single-signal flags are false "
              "alarms, and some problems are missed. "
              "The list tells a reviewer where to look first. It does not replace looking.")
-    st.write("**Checked against real duplicates:** two cities record the credits they got back for duplicate payments. "
-             f"PaySift found {real['found']} of the {real['both']} confirmed duplicates where both payments are in the "
-             "file. It still misses small ones, ones more than 30 days apart, and amounts the vendor bills regularly.")
 
     def percent(label: str, meaning: str):
         return st.column_config.NumberColumn(label, format="%.0f%%", help=meaning)
@@ -325,17 +383,17 @@ def accuracy(config: AnalysisConfig) -> None:
                "top_25": percent("top 25", "Share of the top 25 vendors with a planted problem"),
                "auc": st.column_config.NumberColumn(
                    "AUC", format="%.2f", help="Chance that a problem vendor is ranked above a clean one. 0.5 is a guess.")}
-    st.subheader("Results for each test")
+    st.markdown("**Results for each test**")
     st.dataframe(tests.assign(type=tests["main"].map({True: "main", False: "supporting"}))[
         ["label", "type", "planted", "flagged", "recall", "precision"]], hide_index=True, height=458, column_config=columns)
 
-    st.subheader("Is the score better than something simpler?")
+    st.markdown("**Is the score better than something simpler?**")
     st.write("Clearly better than ranking by money or by number of flags. About the same as just counting how many "
              "different tests a vendor triggers.")
     st.dataframe(ranks[["ranking", "top_10", "top_25", "auc"]], hide_index=True,
                  column_config=columns)
 
-    st.subheader("The hardest test: split payments")
+    st.markdown("**The hardest test: split payments**")
     st.write("Two ordinary payments often add up past the limit by chance. Each extra rule removes false alarms, "
              "but also misses more real cases. The default keeps the list short enough to check. "
              "Payments under a contract are skipped, because the contract was already approved.")
@@ -349,13 +407,14 @@ def accuracy(config: AnalysisConfig) -> None:
   Otherwise the busiest vendors would always come first.
 - **High** is 4 or more, **Medium** is 2 or 3, and the rest are **Low**.
 """)
-        st.dataframe(methodology_frame(config), hide_index=True)
+        st.dataframe(methodology_frame(AnalysisConfig()), hide_index=True)
 
 
-# ------------------------------------------------------------------ tab 5: upload
+# ------------------------------------------------------------------ page: upload
 
 
 def upload(config: AnalysisConfig, api_key: str | None) -> None:
+    st.header("Upload your file")
     st.write("Upload a CSV or Excel file of outgoing payments. It is processed in memory on the server and not "
              "stored. This is a public demo, so please do not upload confidential data.")
     file = st.file_uploader("Payments file", type=["csv", "xlsx", "xls", "txt"])
@@ -441,9 +500,15 @@ def excel_button(result, title: str) -> None:
 def main() -> None:
     st.set_page_config(page_title="PaySift", page_icon="🔎", layout="wide")
     if st.session_state.pop("show_upload", False):  # a file was just analysed: jump to its overview
-        st.session_state["dataset"], st.session_state["tab"] = "upload", TABS[0]
-    dataset, config, api_key = sidebar()
+        st.session_state.update(page=REVIEW, dataset="upload", tab=TABS[0])
+    page, dataset, config, api_key = sidebar()
+    if page == ACCURACY:
+        return accuracy()
+    if page == UPLOAD:
+        return upload(config, api_key)
+
     result = get_result(dataset, config)
+    labelled = dataset != "upload" and DATASETS[dataset].known_duplicates
 
     if dataset == "upload":
         title, about = st.session_state["upload"]["name"], "Your uploaded file"
@@ -455,17 +520,16 @@ def main() -> None:
     with right:
         excel_button(result, f"PaySift review: {title}")
 
-    tabs = st.tabs(TABS, key="tab", on_change="rerun")
+    tabs = st.tabs(TABS + ["Known duplicates"] * labelled, key="tab", on_change="rerun")
     with tabs[0]:
         overview(result)
     with tabs[1]:
         vendors(result, api_key)
     with tabs[2]:
         payments(result)
-    with tabs[3]:
-        accuracy(config)
-    with tabs[4]:
-        upload(config, api_key)
+    if labelled:
+        with tabs[3]:
+            known_duplicates(title.split(" (")[0])
 
 
 main()
