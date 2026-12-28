@@ -1,6 +1,10 @@
-"""Download the two real public datasets and store demo snapshots.
+"""Download fresh copies of the two public datasets. You do not need this to reproduce the results.
 
-    python scripts/fetch_data.py
+    python scripts/fetch_data.py                      saves to data/raw/ only
+    python scripts/fetch_data.py --replace-snapshot   also replaces the snapshot in data/demo/
+
+The published results come from the snapshot in data/demo/ (4 Dec 2026). New downloads differ:
+Chicago adds payments daily and replaces contract payments older than two years with summaries.
 
 1. City of Chicago "Payments" (data.cityofchicago.org, dataset s4vu-giwb).
    Older records are rolled up per vendor and contract and their check_date is
@@ -19,7 +23,6 @@ column names, so the app demonstrates the column mapping step on real files.
 
 from __future__ import annotations
 
-import io
 import sys
 import urllib.request
 from datetime import date
@@ -47,22 +50,22 @@ def download(url: str, dest: Path) -> pd.DataFrame:
     return pd.read_csv(dest, dtype=str)
 
 
-def main() -> None:
+def main(replace_snapshot: bool = False) -> None:
     RAW.mkdir(parents=True, exist_ok=True)
-    DEMO.mkdir(parents=True, exist_ok=True)
+    out = DEMO if replace_snapshot else RAW
     stamp = date.today().isoformat()
 
     chi = download(CHICAGO, RAW / "chicago_payments.csv")
     chi = chi[["voucher_number", "amount", "check_date", "department_name", "contract_number", "vendor_name"]]
-    chi.to_parquet(DEMO / "chicago_payments.parquet", index=False)
+    chi.to_parquet(out / "chicago_payments.parquet", index=False)
     print(f"Chicago: {len(chi):,} payment-level rows")
 
     kc = download(KCMO, RAW / "kcmo_2025.csv")
     kc["payment_date"] = kc["payment_date"].str[:10]
-    kc.to_parquet(DEMO / "kansas_city_2025.parquet", index=False)
+    kc.to_parquet(out / "kansas_city_2025.parquet", index=False)
     print(f"Kansas City: {len(kc):,} rows")
 
-    (DEMO / "SNAPSHOT.txt").write_text(
+    (out / "SNAPSHOT.txt").write_text(
         f"Snapshots downloaded {stamp}.\n"
         "chicago_payments.parquet: City of Chicago Payments (s4vu-giwb), payment-level rows only.\n"
         "kansas_city_2025.parquet: Kansas City MO Vendor Payments Calendar Year 2025 (u8bc-eqh2).\n"
@@ -70,4 +73,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    main("--replace-snapshot" in sys.argv)

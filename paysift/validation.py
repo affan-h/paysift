@@ -1,4 +1,4 @@
-"""Score the tests against planted anomalies (synthetic data only)."""
+"""Score the tests, the review list and the ranking against planted problems (made-up data only)."""
 
 from __future__ import annotations
 
@@ -6,87 +6,76 @@ import numpy as np
 import pandas as pd
 
 from paysift.checks import TEST_LABELS
+from paysift.config import MAIN_TESTS, SEVERAL_SIGNALS
 from paysift.pipeline import AnalysisResult
+from paysift.scoring import review_list
 
-# Which planted anomaly types each test is meant to catch.
-TARGETS = {
-    "duplicate_exact": {"duplicate_exact"},
-    "duplicate_invoice": {"duplicate_exact", "duplicate_near"},
-    "duplicate_near": {"duplicate_near"},
-    "split_payment": {"split_payment"},
-    "just_below_threshold": {"just_below_threshold"},
-    "vendor_outlier": {"vendor_outlier"},
-    "new_vendor_large": {"new_vendor_large"},
-    "round_amount": {"round_amount"},
-    "weekend_holiday": {"weekend_holiday"},
-    "negative_amount": {"negative_amount"},
-}
+# Which planted problems each test is meant to catch. A payment repeated on the same day or later
+# is also a duplicate invoice, because it pays the same invoice twice.
+TARGETS = {t: {t} for t in TEST_LABELS if t != "name_variant"}
+TARGETS["duplicate_invoice"] = {"duplicate_exact", "duplicate_near"}
+MAIN_PROBLEMS = {t for t in MAIN_TESTS if t != "duplicate_invoice"}
 
 
-def row_level_metrics(result: AnalysisResult, labels: pd.Series) -> pd.DataFrame:
-    """Precision / recall per row-level test.
-
-    labels: anomaly label per original row, indexed by row_id ('' = normal).
-    `flags_on_other_planted` counts flags that land on a row planted for a
-    different test (e.g. two duplicate payments that also look like a split):
-    they are counted as false positives in precision, but are not background
-    noise.
-    """
+def counts_per_test(result: AnalysisResult, labels: pd.Series, planted: dict[str, set[str]]) -> pd.DataFrame:
+    """Planted, flagged and correct counts per test. `labels`: planted problem per payment row_id."""
+    e = result.exceptions
     rows = []
-    exc = result.exceptions.dropna(subset=["row_id"])
-    for test, targets in TARGETS.items():
-        flagged = set(exc.loc[exc["test"] == test, "row_id"].astype(int))
-        truth = set(labels.index[labels.isin(targets)])
-        tp = len(flagged & truth)
-        other = len([r for r in flagged - truth if labels.get(r, "") != ""])
-        rows.append({
-            "test": test, "label": TEST_LABELS[test], "planted": len(truth), "flagged": len(flagged),
-            "true_positives": tp, "flags_on_other_planted": other,
-            "precision": round(tp / len(flagged), 3) if flagged else np.nan,
-            "recall": round(tp / len(truth), 3) if truth else np.nan,
-        })
-    return pd.DataFrame(rows)
+    for test in TEST_LABELS:
+        if test == "name_variant":
+            flagged = set(e.loc[e["test"] == test, "vendor"])
+            truth = {v for v, problems in planted.items() if test in problems}
+        else:
+            flagged = set(e.loc[e["test"] == test, "row_id"])
+            truth = set(labels.index[labels.isin(TARGETS[test])])
+        rows.append((test, len(truth), len(flagged), len(flagged & truth)))
+    return pd.DataFrame(rows, columns=["test", "planted", "flagged", "correct"]).set_index("test")
 
 
-def vendor_level_metrics(result: AnalysisResult, planted: dict[str, set[str]]) -> pd.DataFrame:
-    """Precision / recall for the two vendor-level tests."""
-    exc = result.exceptions
-    rows = []
-    for test in ("benford_vendor", "name_variant"):
-        flagged = set(exc.loc[exc["test"] == test, "vendor"])
-        truth = {v for v, labs in planted.items() if test in labs}
-        tp = len(flagged & truth)
-        rows.append({
-            "test": test, "label": TEST_LABELS[test], "planted": len(truth), "flagged": len(flagged),
-            "true_positives": tp,
-            "precision": round(tp / len(flagged), 3) if flagged else np.nan,
-            "recall": round(tp / len(truth), 3) if truth else np.nan,
-        })
-    return pd.DataFrame(rows)
+def review_list_counts(result: AnalysisResult, labels: pd.Series) -> dict:
+    """The payment review list as a whole. A flag on any planted payment is counted as correct."""
+    listed = review_list(result.exceptions)
+    flagged = set(listed["row_id"])
+    several = set(listed.loc[listed["points"] >= SEVERAL_SIGNALS, "row_id"])
+    # the same without invoice numbers, which public city data does not have
+    no_inv = review_list(result.exceptions[result.exceptions["test"] != "duplicate_invoice"])
+    several_no_inv = set(no_inv.loc[no_inv["points"] >= SEVERAL_SIGNALS, "row_id"])
+    any_problem = set(labels.index[labels != ""])
+    main_problem = set(labels.index[labels.isin(MAIN_PROBLEMS)])
+    return {"flagged": len(flagged), "correct": len(flagged & any_problem),
+            "several": len(several), "several_correct": len(several & any_problem),
+            "several_no_invoice": len(several_no_inv),
+            "several_no_invoice_correct": len(several_no_inv & any_problem),
+            "several_main_found": len(several & main_problem),
+            "main_planted": len(main_problem), "main_found": len(flagged & main_problem)}
 
 
-def ranking_metrics(result: AnalysisResult, planted: dict[str, set[str]]) -> dict:
-    """How well the vendor risk score puts planted vendors at the top.
+def ranking_quality(scores: pd.Series, has_problem: pd.Series) -> dict:
+    """How well a score puts problem vendors first. AUC = chance that a random problem vendor
+    outranks a random clean one (0.5 is a coin toss)."""
+    truth = has_problem.loc[scores.index].to_numpy()
+    order = np.argsort(-scores.to_numpy(), kind="stable")
+    ranks = scores.rank().to_numpy()
+    n_yes, n_no = truth.sum(), (~truth).sum()
+    return {"top_10": truth[order[:10]].mean(), "top_25": truth[order[:25]].mean(),
+            "top_50": truth[order[:50]].mean(),
+            "auc": (ranks[truth].sum() - n_yes * (n_yes + 1) / 2) / (n_yes * n_no)}
 
-    'Risky' vendors are those with a planted anomaly other than an unmatched credit
-    (credits are planted on random vendors as a low-weight signal).
-    """
-    ranking = result.vendor_ranking
-    all_vendors = result.payments["vendor"].unique()
-    risky = {v for v, labs in planted.items() if labs - {"negative_amount"}}
-    scores = ranking.set_index("vendor")["risk_score"].reindex(all_vendors).fillna(0)
-    y = pd.Series([v in risky for v in all_vendors], index=all_vendors)
-    order = scores.sort_values(ascending=False).index
-    out = {"vendors": len(all_vendors), "risky_vendors": len(risky)}
-    for k in (10, 25, 50):
-        out[f"precision_at_{k}"] = round(float(y[order[:k]].mean()), 3)
-    out[f"recall_at_{len(risky)}"] = round(float(y[order[:len(risky)]].sum() / len(risky)), 3)
-    # ROC AUC via the rank-sum (Mann-Whitney) formula: probability a random
-    # risky vendor scores higher than a random normal one.
-    r = scores.rank(method="average")
-    n_pos, n_neg = int(y.sum()), int((~y).sum())
-    out["roc_auc"] = round(float((r[y].sum() - n_pos * (n_pos + 1) / 2) / (n_pos * n_neg)), 3)
-    high = set(ranking.loc[ranking["priority"] == "High", "vendor"])
-    out["high_priority_vendors"] = len(high)
-    out["high_priority_that_are_risky"] = len(high & risky)
-    return out
+
+def compare_rankings(result: AnalysisResult, planted: dict[str, set[str]]) -> tuple[dict, dict]:
+    """PaySift's ranking next to simple alternatives. Returns (quality per ranking, base facts)."""
+    vendors = result.payments.groupby("vendor")["amount"].agg(["size", "sum"])
+    has_problem = pd.Series(vendors.index.isin(planted), index=vendors.index)
+    r = result.vendor_ranking.set_index("vendor").reindex(vendors.index)
+    scores = {
+        "PaySift score": -r["rank"].fillna(len(vendors) + 1),
+        "Number of different tests": r["tests_triggered"].fillna(0),
+        "Number of flags": result.exceptions.groupby("vendor").size().reindex(vendors.index).fillna(0),
+        "Flagged amount": r["flagged_amount"].fillna(0),
+        "Total paid": vendors["sum"],
+        "Number of payments": vendors["size"],
+    }
+    high = r.index[r["priority"] == "High"]
+    facts = {"vendors": len(vendors), "problem_vendors": int(has_problem.sum()), "high": len(high),
+             "high_correct": int(has_problem.loc[high].sum())}
+    return {name: ranking_quality(s, has_problem) for name, s in scores.items()}, facts

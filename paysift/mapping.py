@@ -50,9 +50,11 @@ SYNONYMS: dict[str, list[str]] = {
         "department", "dept", "department name", "agency", "cost center", "cost centre",
         "business unit", "deptid descr", "dept desc", "unit name", "division",
     ],
+    "contract": [
+        "contract", "contract number", "contract no", "contract id", "agreement number",
+    ],
     "reference": [
-        "contract", "contract number", "contract no", "po", "po number",
-        "purchase order", "reference", "ref",
+        "po", "po number", "purchase order", "reference", "ref",
     ],
     "payment_method": [
         "payment method", "method", "pay type", "payment type", "pay method",
@@ -138,7 +140,7 @@ def parse_dates(values: pd.Series) -> DateParse:
     return DateParse(parsed.dt.normalize(), best, ambiguous)
 
 
-def _type_fit(series: pd.Series, field_name: str) -> float:
+def type_fit(series: pd.Series, field_name: str) -> float:
     """0-1: how well the values fit the field type."""
     sample = series.dropna().head(1000)
     if sample.empty:
@@ -191,7 +193,7 @@ def suggest_mapping(df: pd.DataFrame, min_score: float = 60) -> MappingSuggestio
             hs = header_score(col, f)
             if hs < min_score:
                 continue
-            fit = _type_fit(df[col], f) if f in REQUIRED_FIELDS else 1.0
+            fit = type_fit(df[col], f) if f in REQUIRED_FIELDS else 1.0
             if f in REQUIRED_FIELDS and fit < 0.8:
                 continue
             candidates.append((hs / 100 * fit, f, col, hs, fit))
@@ -228,12 +230,15 @@ def standardize(df: pd.DataFrame, mapping: dict[str, str]) -> tuple[pd.DataFrame
     missing = [f for f in REQUIRED_FIELDS if f not in mapping]
     if missing:
         raise ValueError(f"Mapping is missing required fields: {missing}")
+    unknown = [c for c in mapping.values() if c not in df.columns]
+    if unknown:
+        raise ValueError(f"These columns are not in the file: {unknown}")
     out = pd.DataFrame({"row_id": np.arange(1, len(df) + 1)}, index=df.index)
     out["vendor_raw"] = df[mapping["vendor"]].astype("string").str.strip().replace("", pd.NA)
     out["amount"] = parse_amount(df[mapping["amount"]])
     dp = parse_dates(df[mapping["date"]])
     out["date"] = dp.values
-    for f in ("payment_id", "invoice_number", "department", "reference", "payment_method", "description"):
+    for f in ("payment_id", "invoice_number", "department", "contract", "reference", "payment_method", "description"):
         if f in mapping and mapping[f]:
             out[f] = df[mapping[f]].astype("string").str.strip().replace("", pd.NA)
     report = ParseReport(

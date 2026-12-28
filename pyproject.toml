@@ -1,8 +1,8 @@
 [project]
 name = "paysift"
-version = "1.0.0"
+version = "3.0.0"
 description = "Payment risk analytics for internal audit: data quality, audit tests, vendor risk ranking and Excel workpapers."
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 readme = "README.md"
 license = { text = "MIT" }
 
@@ -12,4 +12,7 @@ pythonpath = ["."]
 addopts = "-q"
 
 [tool.ruff]
-line-length = 120
+line-length = 125
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]

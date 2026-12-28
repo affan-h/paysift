@@ -9,6 +9,7 @@ from __future__ import annotations
 import pandas as pd
 
 from paysift.checks import TEST_LABELS
+from paysift.config import MAIN_TESTS
 from paysift.pipeline import AnalysisResult
 
 
@@ -26,28 +27,29 @@ def money(x: float) -> str:
 def test_summary(result: AnalysisResult) -> pd.DataFrame:
     e = result.exceptions
     if e.empty:
-        return pd.DataFrame(columns=["test", "label", "exceptions", "vendors", "amount"])
+        return pd.DataFrame(columns=["test", "label", "type", "exceptions", "vendors", "amount"])
     g = e.groupby("test").agg(exceptions=("vendor", "size"), vendors=("vendor", "nunique"),
                               amount=("amount", lambda s: s.abs().sum())).reset_index()
     g.insert(1, "label", g["test"].map(TEST_LABELS))
-    g.loc[g["test"].isin(["benford_vendor", "name_variant"]), "amount"] = float("nan")  # vendor totals
-    return g.sort_values("exceptions", ascending=False).reset_index(drop=True)
+    g.insert(2, "type", ["main" if t in MAIN_TESTS else "supporting" for t in g["test"]])
+    g.loc[g["test"] == "name_variant", "amount"] = float("nan")  # flags a vendor, not a payment
+    return g.sort_values(["type", "exceptions"], ascending=[True, False]).reset_index(drop=True)
 
 
 # One plain-English sentence per test. {n} is the number of flags, {payments} is "payment" or "payments".
 PLAIN_REASONS = {
-    "duplicate_exact": "{n} {payments} repeated the same amount on the same day, on a different payment document. "
+    "duplicate_exact": "{n} {payments} repeated the same amount on the same day, as a separate payment. "
                        "The vendor may have been paid twice.",
     "duplicate_invoice": "{n} {payments} used an invoice number that had already been paid.",
     "duplicate_near": "{n} {payments} repeated the same amount within {near_days} days. "
                       "The invoice may have been submitted again.",
+    "duplicate_lookalike": "{n} {payments} matched an amount paid to a vendor record with almost the same name. "
+                           "One bill may have been paid to both.",
     "split_payment": "{n} {payments} stayed under the {limit} approval limit but added up past it within "
                      "{split_days} days. A purchase may have been split to avoid approval.",
     "just_below_threshold": "{n} {payments} came in just under the {limit} approval limit.",
     "vendor_outlier": "{n} {payments} {were} far larger than this vendor is normally paid.",
     "new_vendor_large": "The first payment to this vendor was unusually large, with no history to compare it to.",
-    "benford_vendor": "The first digits of its amounts do not follow the usual pattern (Benford's Law). "
-                      "Fixed prices can also cause this.",
     "name_variant": "Its name is almost identical to another vendor's, so it may be recorded twice.",
     "round_amount": "{n} large {payments} had a perfectly round amount, which is rare for real invoices.",
     "weekend_holiday": "{n} {payments} {were} dated on a weekend or public holiday.",
@@ -72,71 +74,43 @@ def plain_reasons(result: AnalysisResult, vendor: str) -> list[str]:
 
 
 def headline_findings(result: AnalysisResult) -> list[str]:
-    s = result.summary
-    e, r = result.exceptions, result.vendor_ranking
-    out = []
-    scope = (f"Analysed {s['payments_analysed']:,} payments to {s['vendors']:,} vendors worth "
-             f"{money(s['total_paid'])}, {s['start']:%d %b %Y} to {s['end']:%d %b %Y}.")
-    if result.window_applied and result.coverage is not None:
-        scope += (f" {result.coverage.excluded_rows:,} rows outside the best-covered period were "
-                  f"left out by the data quality step.")
-    out.append(scope)
-    out.append(f"{s['payments_flagged']:,} payments ({s['pct_payments_flagged']}%) worth "
-               f"{money(s['amount_flagged'])} are exceptions for review, across {s['vendors_flagged']:,} "
-               f"vendors; {s['high_priority_vendors']:,} vendors are High priority.")
-
-    rows = e.dropna(subset=["row_id"])
-    if len(rows):
-        by = rows.groupby(["test", "vendor"]).size().sort_values(ascending=False)
-        (t, v), n = by.index[0], int(by.iloc[0])
-        if n / len(rows) >= 0.2:
-            out.append(f"One source dominates: {n:,} of {len(rows):,} row-level exceptions "
-                       f"({n / len(rows):.0%}) are '{TEST_LABELS[t]}' for {v}. Worth confirming these "
-                       f"rows belong in scope before reviewing the rest.")
-
-    if not r.empty:
+    """The story of the file in a few sentences, most important first."""
+    s, e, r = result.summary, result.exceptions, result.vendor_ranking
+    vendor_paid = s["total_paid"] - s["institution_paid"]
+    vendor_flagged = s["amount_flagged"] - s["amount_flagged_institutions"]
+    out = [
+        f"{s['payments_flagged']:,} of {s['payments_analysed']:,} payments ({s['pct_payments_flagged']}%) are on the "
+        f"review list. {s['payments_several_signals']:,} of them were flagged by several tests, so start there.",
+        f"For ordinary vendors that is {money(vendor_flagged)} of {money(vendor_paid)} paid "
+        f"({vendor_flagged / max(vendor_paid, 1):.1%}). Pension funds, banks and public bodies are counted separately: "
+        f"{money(s['amount_flagged_institutions'])} of {money(s['institution_paid'])}.",
+    ]
+    if s["high_priority_vendors"]:
         top = r.iloc[0]
-        out.append(f"Top of the review list: {top['vendor']} (score {top['risk_score']}, "
-                   f"{top['tests_triggered']} tests: {'; '.join(top['reasons'].split('; ')[:2])}).")
-        by_amt = r.nlargest(10, "flagged_amount")
-        share = by_amt["flagged_amount"].sum() / max(r["flagged_amount"].sum(), 1)
-        out.append(f"Flagged dollars are concentrated: 10 vendors hold {share:.0%} of them, led by "
-                   f"{by_amt.iloc[0]['vendor']} ({money(by_amt.iloc[0]['flagged_amount'])}).")
+        out.append(f"{s['high_priority_vendors']:,} of {s['vendors']:,} vendors are High priority. Start with "
+                   f"{top['vendor']}, which triggered {top['tests_triggered']} of the 12 tests.")
+    ordinary = r[(r["payee_type"] == "Vendor") & (r["flagged_amount"] > 0)]
+    if len(ordinary) > 10:
+        top10 = ordinary.nlargest(10, "flagged_amount")
+        out.append(f"Ten vendors hold {top10['flagged_amount'].sum() / ordinary['flagged_amount'].sum():.0%} of the "
+                   f"flagged vendor money, led by {top10.iloc[0]['vendor']} ({money(top10.iloc[0]['flagged_amount'])}).")
 
     dup = e[e["test"] == "duplicate_exact"]
     if len(dup):
-        out.append(f"{len(dup):,} payments repeat the same vendor, amount and date on a different payment "
-                   f"document ({money(dup['amount'].abs().sum())}); most often for "
-                   f"{dup['vendor'].value_counts().index[0]} ({dup['vendor'].value_counts().iloc[0]:,}).")
-    inv = e[e["test"] == "duplicate_invoice"]
-    if len(inv):
-        out.append(f"{len(inv):,} payments reuse an invoice number already paid to the same vendor "
-                   f"({money(inv['amount'].sum())}).")
+        counts = dup["vendor"].value_counts().sort_index().sort_values(ascending=False, kind="stable")
+        out.append(f"{len(dup):,} payments repeat the same vendor, amount and day as another payment, most often for "
+                   f"{counts.index[0]} ({counts.iloc[0]:,}).")
     split = e[e["test"] == "split_payment"]
     if len(split):
-        groups = split["group_key"].nunique()
-        out.append(f"{groups:,} clusters of possible split payments ({len(split):,} payments) sit under the "
-                   f"{result.config.approval_threshold:,.0f} approval limit but add up past it.")
-
-    if result.benford_n:
-        line = (f"Benford first-two-digit test on {result.benford_n:,} amounts: MAD "
-                f"{result.benford_mad:.4f} ({result.benford_conformity}).")
-        if not result.benford_spikes.empty:
-            sp = result.benford_spikes.iloc[0]
-            amount, _, times = sp["most_common_amounts"].split("), ")[0].partition(" (x")
-            line += (f" The biggest spike is amounts starting '{sp['digits']}' ({sp['excess_count']:,} more "
-                     f"than expected), led by {amount} paid {int(times.rstrip(')')):,} times.")
-        out.append(line)
-
+        out.append(f"{split['group_key'].nunique():,} groups of payments stay under the "
+                   f"${result.config.approval_threshold:,.0f} approval limit but add up past it.")
     if not result.name_variants.empty:
         nv = result.name_variants
-        c1 = nv[nv["cluster_id"] == nv["cluster_id"].min()]
-        out.append(f"{nv['cluster_id'].nunique():,} groups of near-identical vendor names, e.g. "
-                   + " / ".join(f'"{v}"' for v in c1["vendor"].head(3)) + ".")
-
-    wk = e[e["test"] == "weekend_holiday"]
-    out.append(f"{len(wk):,} payments are dated on a weekend or US federal holiday."
-               if len(wk) else "No payments are dated on a weekend or US federal holiday.")
+        first = nv[nv["cluster_id"] == nv["cluster_id"].min()]["vendor"].head(2)
+        out.append(f"{nv['cluster_id'].nunique():,} groups of vendors have almost identical names, such as "
+                   f"{' and '.join(first)}.")
+    if result.window_applied and result.coverage is not None:
+        out.append(f"{result.coverage.excluded_rows:,} rows from months with incomplete data were left out.")
     return out
 
 
@@ -148,10 +122,10 @@ def findings_markdown(result: AnalysisResult, title: str, notes: str = "") -> st
     lines += ["## Data quality", "", "| Check | Status | Rows | Detail |", "|---|---|---:|---|"]
     for row in result.data_quality.to_dict(orient="records"):
         lines.append(f"| {row['check']} | {row['status']} | {row['count']:,} | {row['detail']} |")
-    lines += ["", "## Exceptions by test", "", "| Test | Exceptions | Vendors | Amount |", "|---|---:|---:|---:|"]
+    lines += ["", "## Flags by test", "", "| Test | Type | Flags | Vendors | Amount |", "|---|---|---:|---:|---:|"]
     for row in test_summary(result).to_dict(orient="records"):
         amt = "" if pd.isna(row["amount"]) else money(row["amount"])
-        lines.append(f"| {row['label']} | {row['exceptions']:,} | {row['vendors']:,} | {amt} |")
+        lines.append(f"| {row['label']} | {row['type']} | {row['exceptions']:,} | {row['vendors']:,} | {amt} |")
     lines += ["", "## Top 10 vendors to review", "", "| Rank | Vendor | Score | Priority | Main reasons | Flagged |",
               "|---:|---|---:|---|---|---:|"]
     for row in result.vendor_ranking.head(10).to_dict(orient="records"):

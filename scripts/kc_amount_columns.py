@@ -19,13 +19,13 @@ sys.path.insert(0, str(ROOT))
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-from paysift.demo import load_raw  # noqa: E402
+from paysift.demo import DATASETS, DEMO_DIR  # noqa: E402
 from paysift.mapping import standardize  # noqa: E402
 from paysift.quality import run_quality_checks  # noqa: E402
 
 
 def main() -> str:
-    kc = load_raw("kansas_city")
+    kc = pd.read_parquet(DEMO_DIR / DATASETS["kansas_city"].file)
     pa = pd.to_numeric(kc["payment_amount"])
     sa = pd.to_numeric(kc["sum_amount"])
     by_check = pd.DataFrame({"check": kc["payment_no"], "pa": pa, "sa": sa}).groupby("check")

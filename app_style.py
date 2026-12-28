@@ -33,31 +33,32 @@ def show(fig: go.Figure, title: str, height: int = 380) -> None:
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
 
 
-def bar_chart(names: pd.Series, values: pd.Series, labels: pd.Series, title: str) -> None:
+def bar_chart(names: pd.Series, values: pd.Series, labels: pd.Series, title: str, colors=BLUE) -> None:
     """Horizontal bars, largest at the top, with the value written at the end of each bar."""
-    fig = go.Figure(go.Bar(x=values, y=names, orientation="h", marker_color=BLUE, text=labels,
+    fig = go.Figure(go.Bar(x=values, y=names, orientation="h", marker_color=colors, text=labels,
                            textposition="outside", hovertemplate="%{y}: %{text}<extra></extra>"))
-    fig.update_xaxes(showticklabels=False, range=[0, float(values.max()) * 1.45])  # room for the labels
+    fig.update_xaxes(showticklabels=False, range=[0, max(float(values.max()), 1) * 1.45])  # room for the labels
     fig.update_yaxes(autorange="reversed", showgrid=False)
     show(fig, title, height=420)
 
 
 def tests_chart(summary: pd.DataFrame) -> None:
     bar_chart(summary["test"].map(TEST_SHORT), summary["exceptions"], summary["exceptions"].map("{:,}".format),
-              "What was flagged, by test")
+              "Flags by test", [BLUE if t == "main" else GREY for t in summary["type"]])
 
 
 def top_vendors_chart(ranking: pd.DataFrame) -> None:
-    top = ranking.nlargest(10, "flagged_amount")
+    vendors = ranking[(ranking["payee_type"] == "Vendor") & (ranking["flagged_amount"] > 0)]
+    if vendors.empty:
+        return
+    top = vendors.nlargest(10, "flagged_amount")
     bar_chart(top["vendor"].str[:30], top["flagged_amount"], top["flagged_amount"].map(money),
-              "Top 10 vendors by flagged amount")
+              "Top 10 vendors by amount to review")
 
 
-def score_chart(breakdown: pd.DataFrame, materiality_points: float) -> None:
+def score_chart(breakdown: pd.DataFrame) -> None:
     b = breakdown.sort_values("points", ascending=False)
-    names = [*b["test"].map(TEST_SHORT), "Amount flagged"]
-    points = pd.Series([*b["points"], materiality_points])
-    bar_chart(pd.Series(names), points, points.map("+{:.1f}".format), "How the score adds up")
+    bar_chart(b["test"].map(TEST_SHORT), b["points"], b["points"].map("+{:.0f}".format), "How the score adds up")
 
 
 def payments_chart(payments: pd.DataFrame) -> None:

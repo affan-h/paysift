@@ -1,33 +1,43 @@
 """PaySift web app.   Run with: streamlit run streamlit_app.py
 
-The page has four tabs, one function each:
-    overview  ->  vendors to review  ->  how accurate is it?  ->  upload your file
+The page has five tabs, one function each:
+    overview  ->  vendors to review  ->  payments to review  ->  how accurate is it?  ->  upload your file
 
 The analysis itself lives in the paysift/ package. This file only shows it.
 Colours and charts are in app_style.py.
 """
 
-import io
 import json
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-from app_style import (benford_chart, card, months_chart, payments_chart, score_chart, tests_chart, text,
-                       top_vendors_chart)
+from app_style import (
+    benford_chart,
+    card,
+    months_chart,
+    payments_chart,
+    score_chart,
+    tests_chart,
+    text,
+    top_vendors_chart,
+)
 from paysift import AnalysisConfig, run_analysis
-from paysift.ai import draft_vendor_memo, get_api_key, suggest_mapping_ai, vendor_facts
-from paysift.checks import TEST_LABELS
-from paysift.config import FIELD_DESCRIPTIONS, REQUIRED_FIELDS, STANDARD_FIELDS
+from paysift.ai import draft_memo, get_api_key, suggest_mapping_ai
+from paysift.checks import TEST_LABELS, TEST_SHORT
+from paysift.config import FIELD_DESCRIPTIONS, MAIN_TESTS, REQUIRED_FIELDS, SEVERAL_SIGNALS, STANDARD_FIELDS
 from paysift.demo import DATASETS, RESULTS_DIR, load_raw, load_result
 from paysift.export import build_workbook, methodology_frame
+from paysift.files import read_table
 from paysift.insights import headline_findings, money, plain_reasons, test_summary
 from paysift.mapping import suggest_mapping
+from paysift.scoring import review_list
 
 ROOT = Path(__file__).resolve().parent
-TABS = ["Overview", "Vendors to review", "How accurate is it?", "Upload your file"]
+TABS = ["Overview", "Vendors to review", "Payments to review", "How accurate is it?", "Upload your file"]
 DOLLARS = st.column_config.NumberColumn(format="dollar")
+AI_LIMIT = 10  # Gemini requests per visit, so one visitor cannot use up a shared key
 
 
 # ------------------------------------------------------------------ getting a result
@@ -59,15 +69,10 @@ def get_result(dataset: str, config: AnalysisConfig):
     return rerun_demo(dataset, config.model_dump_json())
 
 
-def read_file(file) -> pd.DataFrame:
-    if file.name.lower().endswith((".xlsx", ".xls")):
-        return pd.read_excel(file, dtype=str)
-    for encoding in ("utf-8", "latin-1"):
-        try:
-            return pd.read_csv(io.BytesIO(file.getvalue()), dtype=str, encoding=encoding, sep=None, engine="python")
-        except UnicodeDecodeError:
-            continue
-    raise ValueError("unknown text encoding")
+def ai_allowed() -> bool:
+    """Count this Gemini request. False once the visit's limit is reached."""
+    st.session_state["ai_used"] = st.session_state.get("ai_used", 0) + 1
+    return st.session_state["ai_used"] <= AI_LIMIT
 
 
 # ------------------------------------------------------------------ sidebar
@@ -99,7 +104,8 @@ def sidebar() -> tuple[str, AnalysisConfig, str | None]:
             except FileNotFoundError:  # no secrets file: the AI helpers are optional
                 saved_key = None
             typed_key = st.text_input("Gemini API key (optional)", type="password",
-                                      help="Only used to word the review memo and to help match columns. Not stored.")
+                                      help="Only used to suggest next steps in the memo and to help match columns. "
+                                           "No payment data is sent. The key is not stored.")
         st.caption("A flag is a reason to look, never a finding of fraud.")
     return dataset, config, get_api_key(typed_key or saved_key)
 
@@ -109,34 +115,38 @@ def sidebar() -> tuple[str, AnalysisConfig, str | None]:
 
 def overview(result) -> None:
     s = result.summary
-    st.markdown(text(f"#### {s['payments_flagged']:,} of {s['payments_analysed']:,} payments need a second look, "
-                     f"worth {money(s['amount_flagged'])}."))
+    vendor_flagged = s["amount_flagged"] - s["amount_flagged_institutions"]
+    st.markdown(text(f"#### {s['payments_flagged']:,} of {s['payments_analysed']:,} payments need a second look. "
+                     f"Start with the {s['payments_several_signals']:,} that several tests flagged."))
     c = st.columns(4)
     card(c[0], "Total paid", money(s["total_paid"]), f"{s['start']:%b %Y} to {s['end']:%b %Y}")
-    card(c[1], "Payments flagged", f"{s['payments_flagged']:,}", f"{s['pct_payments_flagged']}% of payments")
-    card(c[2], "Amount flagged", money(s["amount_flagged"]), f"{s['vendors_flagged']:,} vendors")
+    card(c[1], "Payments to review", f"{s['payments_flagged']:,}", f"{s['pct_payments_flagged']}% of payments")
+    card(c[2], "Amount to review", money(vendor_flagged),
+         f"+ {money(s['amount_flagged_institutions'])} institutions",
+         help="Money paid to ordinary vendors. "
+              "Institutions are pension funds, banks, insurers and public bodies. Large round payments to them are "
+              "routine, so they are kept out of the main figure.")
     card(c[3], "High priority", f"{s['high_priority_vendors']:,}", "vendors to review first")
 
     summary = test_summary(result)
     if summary.empty:
         st.success("Nothing was flagged: every test passed on this data.")
     else:
-        top = result.vendor_ranking.iloc[0]
-        # The first two findings repeat the numbers above, and the top vendor gets a simpler sentence here.
-        findings = [f for f in headline_findings(result)[2:] if not f.startswith("Top of the review list")]
+        findings = headline_findings(result)[2:]  # the first two repeat the numbers above
         st.subheader("What stands out")
-        st.markdown(f"- Start with **{top['vendor']}**: it has the highest risk score ({top['risk_score']:.0f}) and "
-                    f"triggered {top['tests_triggered']} of the 12 tests.")
-        for finding in findings[:2]:
+        for finding in findings[:3]:
             st.markdown(text(f"- {finding}"))
         left, right = st.columns(2)
         with left:
             tests_chart(summary)
         with right:
             top_vendors_chart(result.vendor_ranking)
-        with st.expander("More findings"):
-            for finding in findings[2:]:
-                st.markdown(text(f"- {finding}"))
+        st.caption("Main tests (blue) put a payment on the review list. Supporting tests (grey) are weak on their own, "
+                   "so they only add context to a vendor's score.")
+        if findings[3:]:
+            with st.expander("More findings"):
+                for finding in findings[3:]:
+                    st.markdown(text(f"- {finding}"))
 
     st.subheader("More detail")
     with st.expander("Data quality: can this file be trusted?"):
@@ -148,7 +158,8 @@ def overview(result) -> None:
             months_chart(result.monthly_rows)
     with st.expander("Benford's Law: do the amounts look natural?"):
         st.write("In naturally occurring amounts, low first digits are more common than high ones. "
-                 "A spike above the orange line shows an amount that repeats more than expected, often a fixed fee.")
+                 "A spike above the orange line shows an amount that repeats more than expected, often a fixed fee. "
+                 "This describes the file. It does not affect any vendor's score.")
         if not result.benford_digits.empty:
             benford_chart(result.benford_digits)
             st.caption(f"Average gap from the expected line (MAD): {result.benford_mad:.4f}, "
@@ -169,7 +180,8 @@ def vendors(result, api_key: str | None) -> None:
     if ranking.empty:
         st.success("No vendor was flagged.")
         return
-    st.write("Vendors are ranked by risk score, so a reviewer knows where to start.")
+    st.write("Vendors are ranked by risk score: 2 points for each main test they trigger more often than average, "
+             "1 for each supporting test. Ties are ordered by the amount to review.")
     c1, c2 = st.columns(2)
     priorities = c1.multiselect("Priority", ["High", "Medium", "Low"], ["High"])
     search = c2.text_input("Search vendor name")
@@ -181,8 +193,8 @@ def vendors(result, api_key: str | None) -> None:
         column_config={
             "risk_score": st.column_config.ProgressColumn("risk score", format="%.0f", min_value=0,
                                                           max_value=float(ranking["risk_score"].max())),
-            "flagged_payments": "payments flagged",
-            "flagged_amount": st.column_config.NumberColumn("amount flagged", format="dollar"),
+            "flagged_payments": "payments to review",
+            "flagged_amount": st.column_config.NumberColumn("amount to review", format="dollar"),
         },
     )
     if view.empty:
@@ -190,17 +202,38 @@ def vendors(result, api_key: str | None) -> None:
     else:
         one_vendor(result, st.selectbox("Choose a vendor to look at", view["vendor"].head(500)), api_key)
 
-    st.divider()
-    with st.expander("All flagged payments"):
-        flagged = result.exceptions.dropna(subset=["row_id"])  # leave out flags about a vendor as a whole
-        flagged = flagged.assign(test=flagged["test"].map(TEST_LABELS))
-        picked = st.multiselect("Test", sorted(flagged["test"].unique()))
-        if picked:
-            flagged = flagged[flagged["test"].isin(picked)]
-        flagged = flagged.sort_values("amount", key=abs, ascending=False)
-        st.caption(f"{len(flagged):,} flags, largest first. The table shows up to 5,000; the download has them all.")
-        exceptions_table(flagged.head(5000))
-        st.download_button("Download as CSV", flagged.to_csv(index=False), "flagged_payments.csv")
+
+
+# ------------------------------------------------------------------ tab 3: payments to review
+
+
+@st.cache_data(show_spinner=False, max_entries=6)
+def payment_list(exceptions: pd.DataFrame) -> pd.DataFrame:
+    return review_list(exceptions)
+
+
+def payments(result) -> None:
+    listed = payment_list(result.exceptions)
+    if listed.empty:
+        st.success("No payment is on the review list.")
+        return
+    several = int((listed["points"] >= SEVERAL_SIGNALS).sum())
+    st.write(f"On test data, payments flagged by several tests were far more often real problems, so they "
+             f"come first: "
+             f"**{several:,} of {len(listed):,}** here. Each main test is 2 points and each supporting test is 1.")
+    only_several = st.toggle("Only payments with several signals", several > 0)
+    picked = st.multiselect("Test", [TEST_SHORT[t] for t in MAIN_TESTS])
+    view = listed[listed["points"] >= SEVERAL_SIGNALS] if only_several else listed
+    if picked:
+        view = view[view["tests"].map(lambda tests: any(p in tests for p in picked))]
+    st.caption(f"{len(view):,} payments. The table shows up to 5,000; the download has them all.")
+    st.dataframe(view.head(5000)[["points", "vendor", "date", "amount", "tests", "why"]], hide_index=True, height=560,
+                 column_config={"amount": DOLLARS, "date": st.column_config.DateColumn(format="YYYY-MM-DD"),
+                                "why": st.column_config.TextColumn("why it was flagged", width="large")})
+    st.download_button("Download as CSV", view.to_csv(index=False), "payments_to_review.csv")
+
+
+# ------------------------------------------------------------------ one vendor (used in tab 2)
 
 
 def one_vendor(result, vendor: str, api_key: str | None) -> None:
@@ -209,7 +242,7 @@ def one_vendor(result, vendor: str, api_key: str | None) -> None:
     st.subheader(vendor)
     c = st.columns(3)
     card(c[0], "Risk score", f"{row['risk_score']:.0f}", f"{row['priority']} priority, rank {row['rank']:,}")
-    card(c[1], "Amount flagged", money(row["flagged_amount"]), f"{int(row['flagged_payments']):,} payments")
+    card(c[1], "Amount to review", money(row["flagged_amount"]), f"{int(row['flagged_payments']):,} payments")
     card(c[2], "Total paid", money(row["total_paid"]), f"{int(row['payments']):,} payments")
 
     st.markdown("**Why it was flagged**")
@@ -224,19 +257,21 @@ def one_vendor(result, vendor: str, api_key: str | None) -> None:
         payments_chart(payments.assign(flags=payments["row_id"].map(tests_per_row)))
     with right:
         breakdown = result.score_breakdown
-        score_chart(breakdown[breakdown["vendor"] == vendor], row["materiality_points"])
+        score_chart(breakdown[breakdown["vendor"] == vendor])
+        st.caption("A test adds 0 when the vendor is flagged no more often than average for its number of payments.")
 
     with st.expander("Flagged payments for this vendor"):
         exceptions_table(flags.assign(test=flags["test"].map(TEST_LABELS)).sort_values(["test", "date"]))
     with st.expander("Review memo"):
-        st.write("A short write-up for the audit file, using only the numbers on this page.")
+        st.write("A short write-up for the audit file. PaySift writes the facts. Gemini, if a key is set, only suggests "
+                 "what to check next: it is sent the names of the tests triggered, not the vendor or any amount.")
         if st.button("Draft memo" + (" with Gemini" if api_key else "")):
             with st.spinner("Drafting..."):
-                st.session_state["memo"] = (id(result), vendor, draft_vendor_memo(vendor_facts(result, vendor), api_key))
+                key = api_key if api_key and ai_allowed() else None
+                st.session_state["memo"] = (id(result), vendor, draft_memo(result, vendor, key))
         result_id, memo_vendor, memo = st.session_state.get("memo", (None, None, None))
         if memo and (result_id, memo_vendor) == (id(result), vendor):
-            for warning in memo.warnings:
-                st.info(warning)
+            st.info(memo.note)
             st.markdown(text(memo.text))
             st.download_button("Download memo", memo.text, f"memo_{vendor[:40]}.md")
 
@@ -248,61 +283,82 @@ def exceptions_table(flags: pd.DataFrame) -> None:
                                 "detail": st.column_config.TextColumn("why it was flagged", width="large")})
 
 
-# ------------------------------------------------------------------ tab 3: accuracy
+# ------------------------------------------------------------------ tab 4: accuracy
 
 
 def accuracy(config: AnalysisConfig) -> None:
     v = json.loads((ROOT / "results" / "validation.json").read_text())
-    st.write(f"Real payment data has no answer key. So PaySift was tested on a made-up ledger of "
-             f"{v['payments']:,} payments with **{v['planted_rows']} suspicious payments planted in it**, "
-             f"to see how many it finds. These results do not change with the dataset you pick.")
-    rank = v["ranking"]
-    tests = pd.DataFrame(v["row_tests"] + v["vendor_tests"])
-    c = st.columns(3)
-    card(c[0], "Top 10 vendors", f"{rank['precision_at_10']:.0%}", "had planted problems")
-    card(c[1], "Top 25 vendors", f"{rank['precision_at_25']:.0%}", "had planted problems")
-    card(c[2], "Tests that found everything", f"{(tests['recall'] == 1).sum()} of {len(tests)}",
-         "caught 100% of planted cases")
+    review, ranked, tests = v["review_list"], v["vendors"], pd.DataFrame(v["tests"])
+    st.write(f"Real payments have no answer key. So PaySift was tested on {v['ledgers']} made-up ledgers with "
+             f"{v['planted']:,} problems planted among {v['payments']:,} payments. They also contain innocent "
+             "look-alikes, such as round retainers and invoices paid in instalments. None were used to choose the rules. "
+             "These results do not change with the dataset you pick.")
+    c = st.columns(4)
+    card(c[0], "Correct: several signals", f"{review['several_precision']:.0%}", f"{review['several']:,} payments")
+    card(c[1], "Correct: whole list", f"{review['precision']:.0%}", f"{review['base_rate']:.1%} at random")
+    card(c[2], "Problems found", f"{review['recall']:.0%}", "of main problems",
+         help="Planted duplicates, splits and unusually large payments.")
+    card(c[3], "High priority vendors", f"{ranked['high_precision']:.0%}", f"had one; all: {ranked['base_rate']:.0%}",
+         help="Share of High priority vendors with a planted problem, next to the share of all vendors.")
+    st.write("Payments with several signals are the reliable part of the list. Most single-signal flags are false "
+             "alarms, and some problems are missed. "
+             "The list tells a reviewer where to look first. It does not replace looking.")
 
-    percent = {"precision": st.column_config.NumberColumn("correct flags", format="%.0f%%",
-                                                          help="Precision: of everything flagged, how much was planted"),
-               "recall": st.column_config.NumberColumn("planted cases found", format="%.0f%%",
-                                                       help="Recall: of everything planted, how much was found")}
+    def percent(label: str, meaning: str):
+        return st.column_config.NumberColumn(label, format="%.0f%%", help=meaning)
+
+    ranks, splits = pd.DataFrame(v["rankings"]), pd.DataFrame(v["splits"])
+    for table in (tests, ranks, splits):  # 0.42 -> 42%
+        shares = table.columns.intersection(["precision", "recall", "top_10", "top_25"])
+        table[shares] *= 100
+
+    columns = {"label": "test", "rule": st.column_config.TextColumn(width="large"),
+               "precision": percent("correct flags", "Precision: of everything flagged, how much was planted"),
+               "recall": percent("planted cases found", "Recall: of everything planted, how much was found"),
+               "top_10": percent("top 10", "Share of the top 10 vendors with a planted problem"),
+               "top_25": percent("top 25", "Share of the top 25 vendors with a planted problem"),
+               "auc": st.column_config.NumberColumn(
+                   "AUC", format="%.2f", help="Chance that a problem vendor is ranked above a clean one. 0.5 is a guess.")}
     st.subheader("Results for each test")
-    split_rules = pd.DataFrame(v["split_tradeoff"])
-    for table in (tests, split_rules):
-        table[["recall", "precision"]] *= 100  # 0.42 -> 42%
-    st.dataframe(tests[["label", "planted", "flagged", "recall", "precision"]], hide_index=True, height=458,
-                 column_config={"label": "test", **percent})
+    st.dataframe(tests.assign(type=tests["main"].map({True: "main", False: "supporting"}))[
+        ["label", "type", "planted", "flagged", "recall", "precision"]], hide_index=True, height=458, column_config=columns)
+
+    st.subheader("Is the score better than something simpler?")
+    st.write("Clearly better than ranking by money or by number of flags. About the same as just counting how many "
+             "different tests a vendor triggers.")
+    st.dataframe(ranks[["ranking", "top_10", "top_25", "auc"]], hide_index=True,
+                 column_config=columns)
 
     st.subheader("The hardest test: split payments")
-    st.write("Two ordinary payments often add up past the limit by chance. Each extra rule below removes false "
-             "alarms, but also misses some real cases. The default gives a reviewer a list short enough to check.")
-    st.dataframe(split_rules[["rule", "flagged", "recall", "precision"]], hide_index=True,
-                 column_config=percent)
+    st.write("Two ordinary payments often add up past the limit by chance. Each extra rule removes false alarms, "
+             "but also misses more real cases. The default keeps the list short enough to check. "
+             "Payments under a contract are skipped, because the contract was already approved.")
+    st.dataframe(splits[["rule", "flagged", "recall", "precision"]], hide_index=True,
+                 column_config=columns)
 
     with st.expander("How the score and the 12 tests work"):
-        st.markdown(f"""
-- Each test a vendor triggers adds points. Strong evidence, such as a duplicate invoice, adds more than weak evidence, such as a weekend date.
-- Repeat flags add more points, up to double.
-- Larger flagged amounts add up to {config.materiality_points:.0f} points.
-- **High** is 75 or more, **Medium** is 40 or more, and the rest are **Low**.
+        st.markdown("""
+- Each **main** test adds 2 points and each **supporting** test adds 1.
+- A test only counts if the vendor is flagged more often than average for its number of payments.
+  Otherwise the busiest vendors would always come first.
+- **High** is 4 or more, **Medium** is 2 or 3, and the rest are **Low**.
 """)
         st.dataframe(methodology_frame(config), hide_index=True)
 
 
-# ------------------------------------------------------------------ tab 4: upload
+# ------------------------------------------------------------------ tab 5: upload
 
 
 def upload(config: AnalysisConfig, api_key: str | None) -> None:
-    st.write("Upload a CSV or Excel file of outgoing payments. It is processed in memory and not stored.")
+    st.write("Upload a CSV or Excel file of outgoing payments. It is processed in memory on the server and not "
+             "stored. This is a public demo, so please do not upload confidential data.")
     file = st.file_uploader("Payments file", type=["csv", "xlsx", "xls", "txt"])
     if file is None:
         st.caption("No file to hand? Try the [sample file](https://github.com/affan-h/paysift/blob/main/data/demo/"
                    "synthetic_payments.csv).")
         return
     try:
-        raw = read_file(file)
+        raw = read_table(file.name, file.getvalue())
     except Exception as error:
         st.error(f"Could not read the file: {error}")
         return
@@ -317,12 +373,19 @@ def upload(config: AnalysisConfig, api_key: str | None) -> None:
         st.write("PaySift matched these automatically. Check them, then run the analysis.")
     else:
         st.warning("PaySift is not sure about these matches, so please check each one.")
-        if api_key and st.button("Suggest matches with Gemini", help="Sends the column names and 5 sample rows"):
+        if api_key:
+            st.caption("Gemini would see the column names and the format of 5 values per column, "
+                       "such as 'Aaaa 99' for 'Acme 42'. It never sees the values.")
+        if api_key and st.button("Suggest matches with Gemini"):
             try:
+                if not ai_allowed():
+                    raise RuntimeError("limit for this visit reached")
                 with st.spinner("Asking Gemini..."):
                     ai_guess = st.session_state[f"ai_{file_key}"] = suggest_mapping_ai(raw, api_key)
             except Exception as error:
-                st.error(f"Gemini is unavailable ({type(error).__name__}). Please match the columns yourself.")
+                reason = error if isinstance(error, RuntimeError) else type(error).__name__
+                st.error(f"Gemini is unavailable ({reason}). "
+                         "Please match the columns yourself.")
 
     options = ["(none)", *map(str, raw.columns)]
     best_guess = {**guess.mapping, **ai_guess}
@@ -349,9 +412,6 @@ def upload(config: AnalysisConfig, api_key: str | None) -> None:
                 result = run_analysis(raw, mapping, config, restrict_to_coverage=restrict)
         except Exception as error:
             st.error(f"The analysis failed: {error}")
-            return
-        if result.payments.empty:
-            st.error("No usable payments were found. Check the vendor, amount and date columns.")
             return
         st.session_state["upload"] = {"name": file.name, "raw": raw, "mapping": mapping, "restrict": restrict,
                                       "config": config, "result": result}
@@ -395,8 +455,10 @@ def main() -> None:
     with tabs[1]:
         vendors(result, api_key)
     with tabs[2]:
-        accuracy(config)
+        payments(result)
     with tabs[3]:
+        accuracy(config)
+    with tabs[4]:
         upload(config, api_key)
 
 

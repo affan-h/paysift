@@ -1,110 +1,116 @@
 {
   "summary": {
     "rows_in_file": 371986,
-    "payments_analysed": 220577,
-    "vendors": 25838,
+    "lines_analysed": 220577,
+    "payments_analysed": 190647,
+    "vendors": 25809,
     "total_paid": 20441671557.67,
+    "institution_paid": 8997807328.28,
     "start": "2025-01-02 00:00:00",
     "end": "2026-11-30 00:00:00",
-    "payments_flagged": 16153,
-    "pct_payments_flagged": 7.32,
-    "amount_flagged": 4596764820.22,
-    "vendors_flagged": 3617,
-    "high_priority_vendors": 377
+    "payments_flagged": 5172,
+    "payments_several_signals": 381,
+    "pct_payments_flagged": 2.71,
+    "amount_flagged": 1390777456.37,
+    "amount_flagged_institutions": 933846244.43,
+    "vendors_flagged": 1191,
+    "high_priority_vendors": 293
   },
   "headlines": [
-    "Analysed 220,577 payments to 25,838 vendors worth $20.44B, 02 Jan 2025 to 30 Nov 2026. 151,409 rows outside the best-covered period were left out by the data quality step.",
-    "16,153 payments (7.32%) worth $4.60B are exceptions for review, across 3,617 vendors; 377 vendors are High priority.",
-    "Top of the review list: AT AND T (score 182.9, 6 tests: Exact duplicate (same vendor, amount and date) (95); Possible split payment around approval limit (10)).",
-    "Flagged dollars are concentrated: 10 vendors hold 67% of them, led by MUNICIPAL EMPLOYEE PENSION FD ($1.44B).",
-    "5,652 payments repeat the same vendor, amount and date on a different payment document ($819.0M); most often for HERC RENTALS (812).",
-    "903 clusters of possible split payments (3,530 payments) sit under the 10,000 approval limit but add up past it.",
-    "Benford first-two-digit test on 219,949 amounts: MAD 0.0023 (Nonconformity). The biggest spike is amounts starting '50' (8,028 more than expected), led by 50.00 paid 5,554 times.",
-    "138 groups of near-identical vendor names, e.g. \"LAKESHORE RECYCLING SYSTEMS\" / \"LAKESHORE RECYCLING SYSTEM\".",
-    "No payments are dated on a weekend or US federal holiday."
+    "5,172 of 190,647 payments (2.71%) are on the review list. 381 of them were flagged by several tests, so start there.",
+    "For ordinary vendors that is $456.9M of $11.44B paid (4.0%). Pension funds, banks and public bodies are counted separately: $933.8M of $9.00B.",
+    "293 of 25,809 vendors are High priority. Start with CENTER FOR CHANGING LIVES, which triggered 5 of the 12 tests.",
+    "Ten vendors hold 53% of the flagged vendor money, led by GENUINE PARTS ($68.1M).",
+    "1,893 payments repeat the same vendor, amount and day as another payment, most often for AT AND T (89).",
+    "231 groups of payments stay under the $10,000 approval limit but add up past it.",
+    "141 groups of vendors have almost identical names, such as CHICAGO TRANSITY AUTHORITY and CHICAGO TRANSIT AUTHORITY.",
+    "151,409 rows from months with incomplete data were left out."
   ],
   "tests": [
     {
       "test": "duplicate_exact",
       "label": "Exact duplicate (same vendor, amount and date)",
-      "exceptions": 5652,
-      "vendors": 1042,
-      "amount": 818961428.17
-    },
-    {
-      "test": "round_amount",
-      "label": "Large round-number amount",
-      "exceptions": 4407,
-      "vendors": 1908,
-      "amount": 3016136000.0
+      "type": "main",
+      "exceptions": 1893,
+      "vendors": 571,
+      "amount": 963716953.9499998
     },
     {
       "test": "split_payment",
       "label": "Possible split payment around approval limit",
-      "exceptions": 3530,
-      "vendors": 482,
-      "amount": 19470120.009999998
+      "type": "main",
+      "exceptions": 1289,
+      "vendors": 121,
+      "amount": 6856655.5200000005
     },
     {
       "test": "vendor_outlier",
       "label": "Unusually large for this vendor",
-      "exceptions": 1409,
-      "vendors": 381,
-      "amount": 1223297788.0499997
-    },
-    {
-      "test": "just_below_threshold",
-      "label": "Just below approval limit",
-      "exceptions": 1366,
-      "vendors": 272,
-      "amount": 13336709.59
+      "type": "main",
+      "exceptions": 1122,
+      "vendors": 349,
+      "amount": 374736000.31
     },
     {
       "test": "duplicate_near",
       "label": "Near duplicate (same vendor and amount within days)",
-      "exceptions": 968,
-      "vendors": 409,
-      "amount": 42310815.41
+      "type": "main",
+      "exceptions": 1029,
+      "vendors": 535,
+      "amount": 55755573.400000006
+    },
+    {
+      "test": "duplicate_lookalike",
+      "label": "Same amount paid to a look-alike vendor record",
+      "type": "main",
+      "exceptions": 43,
+      "vendors": 11,
+      "amount": 1263885.49
+    },
+    {
+      "test": "round_amount",
+      "label": "Large round-number amount",
+      "type": "supporting",
+      "exceptions": 3826,
+      "vendors": 1865,
+      "amount": 998537000.0
+    },
+    {
+      "test": "negative_amount",
+      "label": "Credit with no matching payment",
+      "type": "supporting",
+      "exceptions": 390,
+      "vendors": 133,
+      "amount": 1193292.6
     },
     {
       "test": "name_variant",
       "label": "Similar vendor name (possible duplicate vendor record)",
-      "exceptions": 281,
-      "vendors": 281,
+      "type": "supporting",
+      "exceptions": 288,
+      "vendors": 288,
       "amount": NaN
     },
     {
       "test": "new_vendor_large",
       "label": "New vendor with large first payment",
-      "exceptions": 220,
-      "vendors": 220,
-      "amount": 345823443.06999993
+      "type": "supporting",
+      "exceptions": 148,
+      "vendors": 148,
+      "amount": 239300606.78000003
     },
     {
-      "test": "benford_vendor",
-      "label": "Vendor amounts do not follow Benford's Law",
-      "exceptions": 114,
-      "vendors": 114,
-      "amount": NaN
-    },
-    {
-      "test": "negative_amount",
-      "label": "Credit with no matching payment",
-      "exceptions": 40,
-      "vendors": 21,
-      "amount": 220703.73999999996
+      "test": "just_below_threshold",
+      "label": "Just below approval limit",
+      "type": "supporting",
+      "exceptions": 135,
+      "vendors": 43,
+      "amount": 1318811.4200000002
     }
   ],
   "priority_counts": {
-    "Low": 2769,
-    "Medium": 471,
-    "High": 377
-  },
-  "timings": {
-    "map_and_quality": 4.13,
-    "row_tests": 1.46,
-    "name_variants": 9.11,
-    "benford": 0.77,
-    "total": 24.02
+    "Low": 1951,
+    "Medium": 928,
+    "High": 293
   }
 }

@@ -2,11 +2,10 @@
   "config": {
     "approval_threshold": 10000.0,
     "materiality": 1000.0,
-    "near_duplicate_days": 14,
-    "split_window_days": 3,
+    "near_duplicate_days": 30,
+    "split_window_days": 5,
     "split_min_fraction": 0.25,
-    "split_max_probability": 0.05,
-    "split_max_ratio": 1.5,
+    "split_max_probability": 0.005,
     "just_below_band": 0.05,
     "just_below_min_count": 2,
     "round_amount_unit": 1000.0,
@@ -15,23 +14,9 @@
     "outlier_z": 3.5,
     "new_vendor_grace_days": 60,
     "new_vendor_percentile": 0.95,
-    "benford_min_count": 50,
     "name_similarity": 92.0,
-    "weights": {
-      "duplicate_exact": 25.0,
-      "duplicate_invoice": 30.0,
-      "duplicate_near": 15.0,
-      "split_payment": 20.0,
-      "just_below_threshold": 10.0,
-      "vendor_outlier": 15.0,
-      "new_vendor_large": 10.0,
-      "benford_vendor": 10.0,
-      "name_variant": 10.0,
-      "round_amount": 5.0,
-      "weekend_holiday": 5.0,
-      "negative_amount": 3.0
-    },
-    "materiality_points": 20.0
+    "standing_price_days": 3,
+    "normal_day_share": 0.5
   },
   "mapping": {
     "payment_id": "payment_no",
@@ -52,14 +37,13 @@
   "window_applied": false,
   "rows_in_file": 101799,
   "rows_excluded": 0,
-  "benford_mad": 0.0013303782018663048,
+  "benford_mad": 0.0014534400548427717,
   "benford_conformity": "Acceptable conformity",
-  "benford_n": 98232,
+  "benford_n": 29279,
   "timings": {
-    "map_and_quality": 0.71,
-    "row_tests": 1.38,
-    "name_variants": 0.9,
-    "benford": 0.48,
-    "total": 5.55
+    "map_and_quality": 3.33,
+    "name_matching": 3.68,
+    "tests_and_ranking": 10.18,
+    "total": 17.92
   }
 }

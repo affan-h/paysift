@@ -1,15 +1,17 @@
-"""Synthetic payments with planted anomalies, used to validate the tests.
+"""A made-up payments ledger with known problems planted in it, to measure the tests.
 
-The normal background is built to look like a real payables ledger:
-* vendors paid at different frequencies and typical sizes (log-normal),
-* some vendors with fixed recurring charges (rent, subscriptions),
-* weekday-only processing (no weekends or US federal holidays),
-* sequential invoice numbers per vendor.
+Real payments have no answer key, so accuracy can only be measured on made-up data. The risk is
+planting exactly what the rules look for and scoring 100%. Two things guard against that:
 
-Known anomalies are then planted, mostly on a set of 40 "risky" vendors, and
-every planted row is labelled, so precision and recall can be measured
-exactly. Everything is driven by a seed, so the data and scores are
-reproducible.
+* Innocent look-alikes are part of the normal data: retainers in round amounts, two identical
+  orders on one day, invoices paid in instalments, weekend call-outs, genuine new vendors,
+  one-off large purchases, branches with similar names.
+* Planted problems vary more than the rules allow for: some splits are spread over 10 days or are
+  uneven, some repeat payments differ by a few dollars or come a month later, some invoice
+  numbers are mistyped in ways the cleaning step cannot undo.
+
+Everything follows from a seed. Seeds used for tuning and for scoring are kept apart
+(see scripts/validate.py).
 """
 
 from __future__ import annotations
@@ -17,261 +19,210 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from pandas.tseries.holiday import USFederalHolidayCalendar
-from rapidfuzz import fuzz
 
 from paysift.vendors import normalize_vendor
 
-FIRST = ["Apex", "Summit", "Lakeshore", "Northfield", "Bluewater", "Granite", "Pioneer", "Redwood",
-         "Silverline", "Harbor", "Keystone", "Meridian", "Oakridge", "Prairie", "Quantum", "Riverside",
-         "Sterling", "Trident", "Union", "Vantage", "Westgate", "Crescent", "Evergreen", "Falcon",
-         "Horizon", "Ironwood", "Juniper", "Liberty", "Midway", "Northstar", "Orchard", "Patriot",
-         "Beacon", "Cardinal", "Delta", "Eastside", "Frontier", "Gateway", "Highland", "Lincoln"]
-SECOND = ["Supply", "Logistics", "Consulting", "Medical", "Builders", "Electric", "Plumbing",
-          "Analytics", "Staffing", "Paving", "Uniforms", "Printing", "Security", "Catering",
-          "Engineering", "Legal Services", "Fleet Services", "Software", "Janitorial", "Roofing",
-          "Laboratories", "Office Products", "Landscaping", "Towing", "Insurance Brokers"]
-SUFFIX = ["Inc", "LLC", "Co.", "Corp", "", "Inc.", "Group", "Partners"]
+FIRST = ["Apex", "Summit", "Lakeshore", "Northfield", "Bluewater", "Granite", "Pioneer", "Redwood", "Silverline",
+         "Harbor", "Keystone", "Meridian", "Oakridge", "Prairie", "Quantum", "Riverside", "Sterling", "Trident",
+         "Union", "Vantage", "Westgate", "Crescent", "Evergreen", "Falcon", "Horizon", "Ironwood", "Juniper",
+         "Liberty", "Midway", "Northstar", "Orchard", "Patriot", "Beacon", "Cardinal", "Delta", "Eastside"]
+SECOND = ["Supply", "Logistics", "Consulting", "Medical", "Builders", "Electric", "Plumbing", "Analytics", "Staffing",
+          "Paving", "Uniforms", "Printing", "Security", "Catering", "Engineering", "Legal Services", "Software",
+          "Janitorial", "Roofing", "Laboratories", "Office Products", "Landscaping", "Towing", "Insurance Brokers"]
+SUFFIX = ["Inc", "LLC", "Co.", "Corp", "", "Group", "Partners"]
 DEPTS = ["Claims Operations", "Facilities", "IT", "Finance", "HR", "Legal", "Marketing", "Underwriting"]
-METHODS = ["ACH", "ACH", "ACH", "CHECK", "WIRE"]
 
-ROW_LABELS = ["duplicate_exact", "duplicate_near", "split_payment", "just_below_threshold",
-              "vendor_outlier", "new_vendor_large", "round_amount", "weekend_holiday", "negative_amount"]
-VENDOR_LABELS = ["benford_vendor", "name_variant"]
+START, END = "2024-01-01", "2025-12-31"
+LIMIT = 10_000
 
 
-def business_days(start: str, end: str) -> pd.DatetimeIndex:
-    days = pd.bdate_range(start, end)
-    return days[~days.isin(USFederalHolidayCalendar().holidays(start, end))]
+class _Ledger:
+    """Collects payments. Each may be written to the file as several lines."""
+
+    def __init__(self, rng):
+        self.rng, self.rows, self.next_invoice = rng, [], {}
+
+    def invoice(self, vendor: str) -> str:
+        n = self.next_invoice.get(vendor, int(self.rng.integers(1000, 9000))) + 1
+        self.next_invoice[vendor] = n
+        return f"{''.join(c for c in vendor.upper() if c.isalpha())[:3]}-{n:05d}"
+
+    def pay(self, vendor, date, amount, anomaly="", invoice=None) -> dict:
+        row = {"vendor": vendor, "date": pd.Timestamp(date), "amount": round(float(amount), 2),
+               "invoice": invoice or self.invoice(vendor), "anomaly": anomaly}
+        self.rows.append(row)
+        return row
 
 
-def _vendor_names(rng: np.random.Generator, n: int) -> list[str]:
-    """Distinct names, none similar enough to trip the name-variant test by accident."""
-    names, keys = [], []
-    combos = [(a, b) for a in FIRST for b in SECOND]
-    rng.shuffle(combos)
-    for a, b in combos:
-        name = f"{a} {b} {rng.choice(SUFFIX)}".strip()
-        key = normalize_vendor(name)
-        if key in keys or any(fuzz.token_sort_ratio(key, k) >= 85 for k in keys):
-            continue
-        names.append(name)
-        keys.append(key)
-        if len(names) == n:
-            break
-    return names
+def _misspell(name: str, rng) -> str:
+    """A second record for the same vendor: a typo anywhere, or an abbreviated word."""
+    if rng.random() < 0.3:
+        words = name.split()
+        i = int(rng.integers(len(words)))
+        words[i] = words[i][:4] if len(words[i]) > 5 else words[i] + "s"
+        return " ".join(words)
+    i = int(rng.integers(0, len(name) - 1))
+    return name[:i] + name[i + 1:] if rng.random() < 0.5 else name[:i] + name[i + 1] + name[i] + name[i + 2:]
 
 
-def typo(name: str, rng: np.random.Generator) -> str:
-    """A believable duplicate vendor record: dropped letter, plural, or swapped letters."""
-    words = name.split()
-    i = int(np.argmax([len(w) for w in words]))  # alter the longest word
-    w = words[i]
-    kind = int(rng.integers(3))
-    if kind == 0:
-        j = int(rng.integers(1, len(w) - 1))
-        w = w[:j] + w[j + 1:]
-    elif kind == 1:
-        w = w[:-1] if w.endswith("s") else w + "s"
-    else:
-        j = int(rng.integers(1, len(w) - 2))
-        w = w[:j] + w[j + 1] + w[j] + w[j + 2:]
-    words[i] = w
-    return " ".join(words)
+def _retype(invoice: str, rng) -> str:
+    """60%: a different format (can be cleaned). 40%: a real typing error (cannot)."""
+    prefix, number = invoice.split("-")
+    if rng.random() < 0.6:
+        return [f"{prefix}{number}", f"{prefix}-{int(number)}", f"{prefix.lower()} {number}"][int(rng.integers(3))]
+    digits = list(str(int(number)))
+    i = int(rng.integers(len(digits) - 1))
+    digits[i], digits[i + 1] = digits[i + 1], str((int(digits[i]) + 1) % 10)
+    return f"{prefix}-{''.join(digits)}"
 
 
-def rekey(invoice: str, rng: np.random.Generator) -> str:
-    """Re-typed invoice number that normalises to the same key ('ABC-01234' -> 'ABC1234')."""
-    prefix, num = invoice.split("-")
-    return [f"{prefix}{num}", f"{prefix}-{int(num)}", f"{prefix.lower()} {num}", f"{prefix}/{num}"][
-        int(rng.integers(4))]
-
-
-def generate(
-    seed: int = 42,
-    n_vendors: int = 500,
-    start: str = "2024-01-01",
-    end: str = "2025-12-31",
-    threshold: float = 10_000,
-) -> tuple[pd.DataFrame, dict[str, set[str]]]:
-    """Return (payments, planted_vendors).
-
-    payments has an `anomaly` column ('' for normal rows) that must be dropped
-    before analysis. planted_vendors maps each vendor key with a planted
-    anomaly to the set of anomaly types planted on it.
-    """
+def generate(seed: int = 101, n_vendors: int = 500) -> tuple[pd.DataFrame, dict[str, set[str]]]:
+    """Return (file lines with an `anomaly` label column, {vendor: planted problem types})."""
     rng = np.random.default_rng(seed)
-    bdays = business_days(start, end)
-    names = _vendor_names(rng, n_vendors + 14)
-    base_names, spare = names[:n_vendors], names[n_vendors:]
-    info: dict[str, dict] = {}
-
-    # ---- normal background ------------------------------------------------
-    rows = []
-    months = pd.date_range(start, end, freq="MS")
-    for v in base_names:
-        info[v] = {"dept": str(rng.choice(DEPTS)), "prefix": "".join(c for c in v.upper() if c.isalpha())[:3]}
-        median = float(np.clip(rng.lognormal(np.log(1500), 1.1), 40, 60_000))
-        if rng.random() < 0.15:  # fixed monthly charge
-            fixed = float(round(median, -1) + rng.choice([0, 0.5, 0.99]))
-            for m in months:
-                rows.append({"vendor": v, "date": bdays[bdays >= m][int(rng.integers(0, 3))], "amount": fixed})
-            continue
-        n = max(3, int(rng.poisson(max(0.3, rng.lognormal(np.log(3), 0.8)) * len(months))))
-        sigma = 1.4 if rng.random() < 0.25 else 0.45  # a quarter of vendors span orders of magnitude
-        for d, a in zip(rng.choice(bdays, size=n), median * rng.lognormal(0, sigma, size=n)):
-            rows.append({"vendor": v, "date": pd.Timestamp(d), "amount": round(float(a), 2)})
-    df = pd.DataFrame(rows)
-    df["anomaly"] = ""
-    df["src"] = -1  # for duplicates: index of the original row
-
-    counts = df["vendor"].value_counts()
-    varied = df.groupby("vendor")["amount"].nunique()
-    eligible = sorted(v for v in base_names if counts[v] >= 15 and varied[v] > 1)
-    risky = [str(v) for v in rng.choice(eligible, size=40, replace=False)]
-    planted: dict[str, set[str]] = {}
-
-    def mark(v: str, label: str):
-        planted.setdefault(v, set()).add(label)
-
-    sources: set[int] = set()  # rows that have a planted duplicate: never altered afterwards
-
-    def sample_rows(vendors, k, lo=0.0, hi=np.inf):
-        c = df[df["vendor"].isin(vendors) & (df["anomaly"] == "") & (df["amount"] >= lo) & (df["amount"] < hi)
-               & ~df.index.isin(list(sources))]
-        return c.sample(n=min(k, len(c)), random_state=int(rng.integers(1_000_000_000)))
-
-    new = []
-
-    # 1. exact duplicates: same vendor, amount, date and invoice
-    for idx, r in sample_rows(risky[:12], 30, 200, threshold * 0.25).iterrows():
-        new.append({"vendor": r["vendor"], "date": r["date"], "amount": r["amount"],
-                    "anomaly": "duplicate_exact", "src": idx})
-        sources.add(idx)
-        mark(r["vendor"], "duplicate_exact")
-
-    # 2. near duplicates: same amount 2-13 days later, invoice number re-typed
-    for idx, r in sample_rows(risky[8:20], 30, 1_000, threshold * 0.25).iterrows():
-        later = bdays[(bdays > r["date"] + pd.Timedelta(days=1)) & (bdays <= r["date"] + pd.Timedelta(days=13))]
-        if len(later):
-            new.append({"vendor": r["vendor"], "date": pd.Timestamp(rng.choice(later)), "amount": r["amount"],
-                        "anomaly": "duplicate_near", "src": idx})
-            sources.add(idx)
-            mark(r["vendor"], "duplicate_near")
-
-    # 3. split payments: a purchase over the limit paid as 2-3 parts under it
-    for v in rng.choice(risky[15:30], size=25):
-        parts = int(rng.integers(2, 4))
-        total = rng.uniform(1.1, 0.85 * parts) * threshold
-        amounts = np.round(total / parts * rng.uniform(0.93, 1.07, parts), 2)
-        if amounts.max() >= 0.9 * threshold or amounts.min() < 0.3 * threshold:
-            continue
-        d0 = pd.Timestamp(rng.choice(bdays[:-10]))
-        window = bdays[(bdays >= d0) & (bdays <= d0 + pd.Timedelta(days=5))]
-        for a in amounts:
-            new.append({"vendor": str(v), "date": pd.Timestamp(rng.choice(window)), "amount": float(a),
-                        "anomaly": "split_payment"})
-        mark(str(v), "split_payment")
-
-    # 4. amounts just below the limit
-    for v in rng.choice(risky[25:33], size=25):
-        new.append({"vendor": str(v), "date": pd.Timestamp(rng.choice(bdays)),
-                    "amount": round(float(rng.uniform(0.955, 0.999) * threshold), 2),
-                    "anomaly": "just_below_threshold"})
-        mark(str(v), "just_below_threshold")
-
-    # 5. outliers: 20-60x the vendor's typical payment
-    for v in rng.choice(risky[30:40], size=25):
-        med = df.loc[df["vendor"] == v, "amount"].median()
-        amt = max(med * rng.uniform(20, 60), 1_500) + rng.uniform(1, 99)
-        new.append({"vendor": str(v), "date": pd.Timestamp(rng.choice(bdays)), "amount": round(float(amt), 2),
-                    "anomaly": "vendor_outlier"})
-        mark(str(v), "vendor_outlier")
-
-    # 6. large round amounts
-    for v in rng.choice(risky, size=30):
-        new.append({"vendor": str(v), "date": pd.Timestamp(rng.choice(bdays)),
-                    "amount": float(rng.integers(5, 60) * 1_000), "anomaly": "round_amount"})
-        mark(str(v), "round_amount")
-
-    # 7. weekend payments (normal processing never runs on weekends here)
-    all_days = pd.date_range(start, end)
+    all_days = pd.date_range(START, END)
+    workdays = pd.bdate_range(START, END)
+    workdays = workdays[~workdays.isin(USFederalHolidayCalendar().holidays(START, END))]
     weekends = all_days[all_days.day_of_week >= 5]
-    for idx, r in sample_rows(risky, 25, 0, threshold * 0.25).iterrows():
-        df.loc[idx, ["date", "anomaly"]] = [pd.Timestamp(rng.choice(weekends)), "weekend_holiday"]
-        mark(r["vendor"], "weekend_holiday")
+    book = _Ledger(rng)
 
-    # 8a. routine reversals of an earlier payment (normal: not labelled)
-    for idx, r in sample_rows(base_names, 20, 100).iterrows():
-        later = bdays[(bdays > r["date"]) & (bdays <= r["date"] + pd.Timedelta(days=30))]
-        if len(later):
-            new.append({"vendor": r["vendor"], "date": pd.Timestamp(rng.choice(later)), "amount": -r["amount"],
-                        "anomaly": ""})
-    # 8b. credits that match no payment (planted)
-    for v in rng.choice(base_names, size=20):
-        new.append({"vendor": str(v), "date": pd.Timestamp(rng.choice(bdays)),
-                    "amount": -round(float(rng.uniform(100, 5_000)), 2), "anomaly": "negative_amount"})
+    def day(earliest=None, latest=None):
+        ok = workdays[(workdays >= (earliest or workdays[0])) & (workdays <= (latest or workdays[-1]))]
+        return pd.Timestamp(rng.choice(ok if len(ok) else workdays[-1:]))
 
-    # 9. new vendors whose first payment is large
-    for v in spare[:10]:
-        info[v] = {"dept": str(rng.choice(DEPTS)), "prefix": "".join(c for c in v.upper() if c.isalpha())[:3]}
-        candidates = bdays[(bdays > pd.Timestamp(start) + pd.Timedelta(days=150))][:-60]
-        first = pd.Timestamp(rng.choice(candidates))
-        new.append({"vendor": v, "date": first, "amount": round(float(rng.uniform(40_000, 150_000)), 2),
-                    "anomaly": "new_vendor_large"})
-        for d in rng.choice(bdays[bdays > first], size=int(rng.integers(3, 8))):
-            new.append({"vendor": v, "date": pd.Timestamp(d),
-                        "amount": round(float(2_000 * rng.lognormal(0, 0.4)), 2), "anomaly": ""})
+    # ---- normal payments ---------------------------------------------------------
+    pairs = [(a, b) for a in FIRST for b in SECOND]
+    rng.shuffle(pairs)
+    names = [f"{a} {b} {rng.choice(SUFFIX)}".strip() for a, b in pairs[:n_vendors + 12]]
+    vendors, fake = names[:n_vendors], names[n_vendors:]
+    vendors += [f"{v} {side}" for v in vendors[:8] for side in ("East", "West")]  # genuine branches
+    typical = {}
+    for v in vendors:
+        typical[v] = float(np.clip(rng.lognormal(np.log(1500), 1.1), 40, 60_000))
+        kind = rng.choice(["ordinary", "monthly", "retainer", "price list"], p=[0.77, 0.12, 0.05, 0.06])
+        first = day(latest=pd.Timestamp("2025-09-01")) if rng.random() < 0.1 else workdays[0]  # some start later
+        if kind in ("monthly", "retainer"):
+            amount = round(typical[v], 2) if kind == "monthly" else 1000.0 * rng.integers(2, 20)
+            for month in pd.date_range(first, END, freq="MS"):
+                book.pay(v, day(month, month + pd.Timedelta(days=6)), amount)
+            continue
+        count = max(3, int(rng.poisson(max(0.3, rng.lognormal(np.log(3), 0.8)) * 24)))
+        prices = np.round(typical[v] * rng.lognormal(0, 0.5, 25), 2)
+        spread = 1.4 if rng.random() < 0.25 else 0.45
+        weekend_worker = rng.random() < 0.03
+        for _ in range(count):
+            amount = rng.choice(prices) if kind == "price list" else typical[v] * rng.lognormal(0, spread)
+            when = rng.choice(weekends) if weekend_worker and rng.random() < 0.1 else day(first)
+            paid = book.pay(v, when, amount)
+            luck = rng.random()
+            if luck < 0.0008:                                    # two identical orders on one day
+                book.pay(v, when, paid["amount"])
+            elif luck < 0.0020:                                  # invoice paid in two instalments
+                paid["amount"] = round(paid["amount"] / 2, 2)
+                book.pay(v, day(paid["date"] + pd.Timedelta(days=10)), paid["amount"], invoice=paid["invoice"])
+            elif luck < 0.0026:                                  # one-off large purchase
+                paid["amount"] = round(paid["amount"] * rng.uniform(8, 30), 2)
+            elif luck < 0.0032:                                  # rebate
+                book.pay(v, day(paid["date"]), -rng.uniform(50, 2_000))
+            elif luck < 0.0040:                                  # payment reversed later
+                book.pay(v, day(paid["date"], paid["date"] + pd.Timedelta(days=40)), -paid["amount"])
+
+    # ---- planted problems ----------------------------------------------------------
+    # Half fall on 40 problem vendors, half on anyone.
+    planted: dict[str, set[str]] = {}
+    paid_often = pd.Series([r["vendor"] for r in book.rows]).value_counts()
+    regular = sorted(paid_often.index[paid_often >= 10])
+    problem = [str(v) for v in rng.choice(regular, 40, replace=False)]
+    history = {v: [r for r in book.rows if r["vendor"] == v and r["amount"] > 200] for v in regular}
+
+    def pick() -> str:
+        return str(rng.choice(problem if rng.random() < 0.5 else regular))
+
+    def mark(vendor, problem_type):
+        planted.setdefault(normalize_vendor(vendor), set()).add(problem_type)
+
+    def copy_of_payment():
+        while True:
+            v = pick()
+            if history[v]:
+                return v, history[v][int(rng.integers(len(history[v])))]
+
+    for _ in range(30):                                          # paid twice on the same day
+        v, original = copy_of_payment()
+        number = original["invoice"] if rng.random() < 0.6 else _retype(original["invoice"], rng)
+        book.pay(v, original["date"], original["amount"], "duplicate_exact", number)
+        mark(v, "duplicate_exact")
+    for _ in range(40):                                          # paid again 1-30 days later
+        v, original = copy_of_payment()
+        amount = original["amount"] * (1 if rng.random() < 0.8 else rng.uniform(0.97, 1.03))
+        when = day(original["date"] + pd.Timedelta(days=1), original["date"] + pd.Timedelta(days=30))
+        book.pay(v, when, amount, "duplicate_near", _retype(original["invoice"], rng))
+        mark(v, "duplicate_near")
+    for _ in range(35):                                          # one purchase split into 2-4 parts
+        v, parts = pick(), int(rng.integers(2, 5))
+        shares = rng.dirichlet(np.full(parts, 12.0))
+        amounts = np.minimum(shares * rng.uniform(1.05, 0.8 * parts) * LIMIT, LIMIT - 1)
+        start, spread = day(latest=workdays[-15]), int(rng.choice([0, 3, 10]))
+        for amount in amounts:
+            book.pay(v, day(start, start + pd.Timedelta(days=spread)), amount, "split_payment")
+        mark(v, "split_payment")
+    for v in [pick() for _ in range(12)]:                        # 1-4 amounts just under the limit
+        for _ in range(int(rng.integers(1, 5))):
+            book.pay(v, day(), rng.uniform(0.92, 0.999) * LIMIT, "just_below_threshold")
+        mark(v, "just_below_threshold")
+    for _ in range(30):                                          # 5 to 60 times the usual amount
+        v = pick()
+        usual = np.median([r["amount"] for r in history[v]] or [500])
+        book.pay(v, day(), usual * rng.uniform(5, 60), "vendor_outlier")
+        mark(v, "vendor_outlier")
+    for _ in range(30):                                          # made-up round amounts
+        v = pick()
+        book.pay(v, day(), rng.choice([500, 1000]) * rng.integers(5, 60), "round_amount")
+        mark(v, "round_amount")
+    for _ in range(25):                                          # pushed through on a weekend
+        v = pick()
+        usual = np.median([r["amount"] for r in history[v]] or [500])
+        book.pay(v, rng.choice(weekends), usual * rng.lognormal(0, 0.4), "weekend_holiday")
+        mark(v, "weekend_holiday")
+    for _ in range(20):                                          # refund that matches nothing
+        v = pick()
+        book.pay(v, day(), -rng.uniform(100, 5_000), "negative_amount")
+        mark(v, "negative_amount")
+    for v in fake:                                               # fake vendor, straight in with a large payment
+        first = day(pd.Timestamp("2024-04-01"), pd.Timestamp("2025-10-01"))
+        book.pay(v, first, rng.lognormal(np.log(25_000), 0.8), "new_vendor_large")
+        for _ in range(int(rng.integers(1, 6))):
+            book.pay(v, day(first), rng.lognormal(np.log(3_000), 0.6))
         mark(v, "new_vendor_large")
 
-    # 10. vendors with invented amounts (leading digit uniform 1-9) -> Benford
-    for v in spare[10:14]:
-        info[v] = {"dept": str(rng.choice(DEPTS)), "prefix": "".join(c for c in v.upper() if c.isalpha())[:3]}
-        for _ in range(80):
-            amt = (rng.integers(1, 10) + rng.random()) * 10 ** int(rng.integers(2, 5))
-            new.append({"vendor": v, "date": pd.Timestamp(rng.choice(bdays)), "amount": round(float(amt), 2),
-                        "anomaly": ""})
-        mark(v, "benford_vendor")
-
-    df = pd.concat([df, pd.DataFrame(new)], ignore_index=True)
-    df["anomaly"] = df["anomaly"].fillna("")
-    df["src"] = df["src"].fillna(-1).astype(int)
-
-    # ---- invoice numbers: sequential per vendor in date order -------------
-    seq = {v: int(rng.integers(1000, 9000)) for v in df["vendor"].unique()}
-    order = df.sort_values(["date"], kind="stable").index
-    inv = pd.Series(index=df.index, dtype=object)
-    for i in order:
-        if df.at[i, "src"] >= 0:
+    df = pd.DataFrame(book.rows)
+    for v in rng.choice(regular, 15, replace=False):             # vendor recorded twice
+        second_name = _misspell(str(v), rng)
+        if normalize_vendor(second_name) == normalize_vendor(str(v)):
             continue
-        v = df.at[i, "vendor"]
-        seq[v] += 1
-        inv[i] = f"{info[v]['prefix']}-{seq[v]:05d}"
-    for i in df.index[df["src"] >= 0]:
-        original = inv[df.at[i, "src"]]
-        inv[i] = original if df.at[i, "anomaly"] == "duplicate_exact" else rekey(original, rng)
-    df["invoice_number"] = inv
+        moved = df.index[(df["vendor"] == v) & (df["anomaly"] == "")]
+        df.loc[rng.choice(moved, max(1, len(moved) // 4), replace=False), "vendor"] = second_name
+        mark(str(v), "name_variant")
+        mark(second_name, "name_variant")
+        kept = df[(df["vendor"] == v) & (df["anomaly"] == "") & (df["amount"] > 200)]
+        if len(kept) and rng.random() < 0.8:                     # and one bill paid to both records
+            bill = kept.iloc[int(rng.integers(len(kept)))].to_dict()
+            bill.update(vendor=second_name, anomaly="duplicate_lookalike", invoice=_retype(bill["invoice"], rng),
+                        date=day(bill["date"], bill["date"] + pd.Timedelta(days=35)))
+            df = pd.concat([df, pd.DataFrame([bill])], ignore_index=True)
+            mark(second_name, "duplicate_lookalike")
 
-    # 11. vendor master duplicates: move 20-40% of payments to a misspelt name
-    for v in risky[:12]:
-        variant = typo(v, rng)
-        if normalize_vendor(variant) == normalize_vendor(v):
-            continue
-        movable = (df["vendor"] == v) & (df["anomaly"] == "") & (df["src"] < 0) & ~df.index.isin(list(sources))
-        idx = df[movable].sample(frac=float(rng.uniform(0.2, 0.4)),
-                                           random_state=int(rng.integers(1_000_000_000))).index
-        df.loc[idx, "vendor"] = variant
-        info[variant] = info[v]
-        mark(v, "name_variant")
-        mark(variant, "name_variant")
-
-    # ---- finishing fields ---------------------------------------------------
-    df = df.sort_values(["date", "src", "vendor"], kind="stable").reset_index(drop=True)
-    df.insert(0, "payment_id", [f"PV{1_000_000 + i}" for i in range(len(df))])
-    df["department"] = df["vendor"].map(lambda v: info[v]["dept"])
-    df["payment_method"] = rng.choice(METHODS, size=len(df))
-    df["date"] = df["date"].dt.strftime("%Y-%m-%d")
-    out = df.rename(columns={"vendor": "vendor_name", "date": "payment_date"})
-    out = out[["payment_id", "vendor_name", "payment_date", "amount", "invoice_number", "department",
-               "payment_method", "anomaly"]]
-    planted_keys = {normalize_vendor(v): labels for v, labels in planted.items()}
-    return out, planted_keys
+    # ---- write as a file: a quarter of payments have several lines ------------------
+    df = df.sort_values(["date", "vendor"], kind="stable").reset_index(drop=True)
+    df["payment_id"] = [f"PV{1_000_000 + i}" for i in range(len(df))]
+    df["department"] = rng.choice(DEPTS, len(df))
+    lines = []
+    for row in df.to_dict(orient="records"):
+        n = int(rng.integers(2, 5)) if rng.random() < 0.25 and row["amount"] > 100 else 1
+        cuts = np.round(rng.dirichlet(np.ones(n) * 3) * row["amount"], 2)
+        cuts[-1] = round(row["amount"] - cuts[:-1].sum(), 2)
+        lines += [{**row, "amount": c} for c in cuts]
+    out = pd.DataFrame(lines)
+    out["date"] = out["date"].dt.strftime("%Y-%m-%d")
+    out = out.rename(columns={"vendor": "vendor_name", "date": "payment_date", "invoice": "invoice_number"})
+    return out[["payment_id", "vendor_name", "payment_date", "amount", "invoice_number", "department",
+                "anomaly"]], planted

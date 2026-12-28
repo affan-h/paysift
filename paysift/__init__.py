@@ -9,4 +9,4 @@ from paysift.config import AnalysisConfig
 from paysift.pipeline import AnalysisResult, run_analysis
 
 __all__ = ["AnalysisConfig", "AnalysisResult", "run_analysis"]
-__version__ = "1.0.0"
+__version__ = "3.0.0"

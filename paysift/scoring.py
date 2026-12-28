@@ -1,21 +1,16 @@
-"""Turn exceptions into a ranked list of vendors to review first.
+"""Rank vendors so a reviewer knows where to start.
 
-The score is a transparent points table, not a model:
+    score = 2 points for each main test the vendor triggers
+          + 1 point for each supporting test
 
-    test points  = weight x (1 + min(1, log10(hits)))
-                   -> 1 hit earns the weight, 10+ hits earn 2x the weight
-    materiality  = up to 20 points, by the vendor's flagged dollars
-                   (percentile rank among flagged vendors)
-    risk score   = sum of test points + materiality
+    High = 4 or more, Medium = 2 or 3, Low = 0 or 1. Ties are ordered by flagged amount.
 
-Why this shape:
-* Tests that are stronger evidence (duplicate invoices, splits) carry more
-  weight than weak signals (weekend dates, round numbers).
-* Repeat hits matter, but with diminishing returns, so a vendor with 500
-  weekend payments does not outrank one with a duplicate invoice.
-* Auditors care about money, so larger flagged amounts move a vendor up.
+One adjustment keeps this fair to busy vendors: a vendor with 5,000 payments will trip
+almost every test at least once. So a test only earns points if the vendor is flagged
+more often than the average vendor (flags per payment above the file's overall rate).
 
-Every score can be broken down line by line (see `breakdown`).
+An earlier version used hand-picked weights for each test. A plain count of tests ranked
+vendors better, so the weights were dropped (see docs/methodology.md).
 """
 
 from __future__ import annotations
@@ -23,69 +18,61 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from paysift.checks import TEST_LABELS
-from paysift.config import AnalysisConfig
+from paysift.checks import TEST_LABELS, TEST_SHORT
+from paysift.config import MAIN_POINTS, MAIN_TESTS, SUPPORTING_POINTS
 
-HIGH, MEDIUM, LOW = "High", "Medium", "Low"
+RANKING_COLUMNS = ["rank", "vendor", "payee_type", "risk_score", "priority", "tests_triggered", "reasons",
+                   "flagged_payments", "flagged_amount", "payments", "total_paid", "raw_names"]
+BREAKDOWN_COLUMNS = ["vendor", "test", "test_label", "hits", "above_average", "points"]
 
 
 def priority(score: float) -> str:
-    """High >= 75: e.g. a strong test (duplicate, split) repeated 10+ times plus other
-    evidence and material dollars. Medium >= 40: e.g. one strong test plus material
-    dollars. Everything else is Low."""
-    if score >= 75:
-        return HIGH
-    if score >= 40:
-        return MEDIUM
-    return LOW
+    return "High" if score >= 4 else "Medium" if score >= 2 else "Low"
 
 
-def score_vendors(
-    exceptions: pd.DataFrame, analysed: pd.DataFrame, cfg: AnalysisConfig
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Return (vendor ranking, per-vendor-per-test breakdown)."""
-    weights = cfg.weights.model_dump()
-    paid = analysed.groupby("vendor").agg(
-        payments=("amount", "size"), total_paid=("amount", "sum"),
+def review_list(exceptions: pd.DataFrame) -> pd.DataFrame:
+    """The payments worth reviewing, best evidence first. Each payment appears once.
+
+    A payment is listed if a main test flags it. It gets the same points as vendors do: 2 per main
+    test and 1 per supporting test. Payments flagged by several tests are far more often real problems.
+    """
+    e = exceptions.dropna(subset=["row_id"]).drop_duplicates(["row_id", "test"])
+    is_main = e["test"].isin(MAIN_TESTS)
+    e = e.assign(points=np.where(is_main, MAIN_POINTS, SUPPORTING_POINTS), label=e["test"].map(TEST_SHORT))
+    e = e[e["row_id"].isin(e.loc[is_main, "row_id"])]
+    out = e[e["test"].isin(MAIN_TESTS)].drop_duplicates("row_id")[["row_id", "vendor", "date", "amount"]]
+    e = e.assign(label=e["label"].astype(object), detail=e["detail"].astype(object))  # quicker to join
+    by_payment = e.groupby("row_id")
+    out["points"] = out["row_id"].map(by_payment["points"].sum()).astype(int)
+    out["tests"] = out["row_id"].map(by_payment["label"].agg("; ".join))
+    out["why"] = out["row_id"].map(by_payment["detail"].agg("; ".join))
+    return out.sort_values(["points", "amount", "row_id"], ascending=[False, False, True], ignore_index=True)
+
+
+def score_vendors(exceptions: pd.DataFrame, payments: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return (vendor ranking, points per vendor and test)."""
+    if exceptions.empty:
+        return pd.DataFrame(columns=RANKING_COLUMNS), pd.DataFrame(columns=BREAKDOWN_COLUMNS)
+    vendors = payments.groupby("vendor").agg(
+        payee_type=("payee_type", "first"), payments=("amount", "size"), total_paid=("amount", "sum"),
         raw_names=("vendor_raw", lambda s: " | ".join(sorted(s.dropna().unique())[:3])),
     )
-    if exceptions.empty:
-        empty = pd.DataFrame(columns=["rank", "vendor", "risk_score", "priority"])
-        return empty, pd.DataFrame(columns=["vendor", "test", "hits", "points"])
 
-    bd = exceptions.groupby(["vendor", "test"]).size().rename("hits").reset_index()
-    bd["weight"] = bd["test"].map(weights).fillna(0)
-    bd["points"] = (bd["weight"] * (1 + np.minimum(1, np.log10(bd["hits"])))).round(1)
-    bd["test_label"] = bd["test"].map(TEST_LABELS)
+    b = exceptions.groupby(["vendor", "test"]).size().rename("hits").reset_index()
+    overall_rate = b.groupby("test")["hits"].transform("sum") / len(payments)
+    b["above_average"] = (b["hits"] / b["vendor"].map(vendors["payments"]) > overall_rate).astype(bool)
+    full_points = np.where(b["test"].isin(MAIN_TESTS), MAIN_POINTS, SUPPORTING_POINTS)
+    b["points"] = np.where(b["above_average"], full_points, 0)
+    b["test_label"] = b["test"].map(TEST_LABELS)
+    b = b.sort_values(["vendor", "points", "hits"], ascending=[True, False, False])[BREAKDOWN_COLUMNS]
 
-    # flagged dollars: each flagged payment counted once even if several tests hit it
-    rows = exceptions.dropna(subset=["row_id"]).drop_duplicates("row_id")
-    flagged = rows.groupby("vendor")["amount"].apply(lambda s: s.abs().sum()).rename("flagged_amount")
-    flagged_n = rows.groupby("vendor").size().rename("flagged_payments")
-
-    v = bd.groupby("vendor").agg(test_points=("points", "sum"), tests_triggered=("test", "nunique"))
-    v = v.join(flagged).join(flagged_n).join(paid)
-    v[["flagged_amount", "flagged_payments"]] = v[["flagged_amount", "flagged_payments"]].fillna(0)
-    v["materiality_points"] = (
-        cfg.materiality_points * v["flagged_amount"].rank(pct=True, method="max")
-    ).where(v["flagged_amount"] > 0, 0).round(1)
-    v["risk_score"] = (v["test_points"] + v["materiality_points"]).round(1)
+    v = b.groupby("vendor").agg(risk_score=("points", "sum"), tests_triggered=("test", "size"))
+    v["reasons"] = (b["test_label"] + " (" + b["hits"].astype(str) + ")").groupby(b["vendor"]).agg("; ".join)
+    to_review = review_list(exceptions).groupby("vendor")["amount"].agg(["size", "sum"])
+    v["flagged_payments"] = to_review["size"].reindex(v.index).fillna(0).astype(int)
+    v["flagged_amount"] = to_review["sum"].reindex(v.index).fillna(0.0)
+    v = v.join(vendors).reset_index()
     v["priority"] = v["risk_score"].map(priority)
-    v["pct_of_vendor_spend_flagged"] = (
-        100 * v["flagged_amount"] / v["total_paid"].abs().replace(0, np.nan)
-    ).round(1)
-
-    top_reasons = (
-        bd.sort_values("points", ascending=False)
-        .groupby("vendor")
-        .apply(lambda g: "; ".join(f"{l} ({h})" for l, h in zip(g["test_label"], g["hits"])),
-               include_groups=False)
-        .rename("reasons")
-    )
-    v = v.join(top_reasons).reset_index()
-    v = v.sort_values(["risk_score", "flagged_amount"], ascending=False).reset_index(drop=True)
+    v = v.sort_values(["risk_score", "flagged_amount", "vendor"], ascending=[False, False, True])
     v.insert(0, "rank", np.arange(1, len(v) + 1))
-    cols = ["rank", "vendor", "risk_score", "priority", "tests_triggered", "reasons", "flagged_payments",
-            "flagged_amount", "payments", "total_paid", "pct_of_vendor_spend_flagged", "test_points",
-            "materiality_points", "raw_names"]
-    return v[cols], bd.sort_values(["vendor", "points"], ascending=[True, False]).reset_index(drop=True)
+    return v[RANKING_COLUMNS].reset_index(drop=True), b.reset_index(drop=True)

@@ -33,7 +33,7 @@ DATASETS = {
         title="City of Chicago vendor payments",
         file="chicago_payments.parquet",
         mapping={"payment_id": "voucher_number", "vendor": "vendor_name", "amount": "amount",
-                 "date": "check_date", "department": "department_name", "reference": "contract_number"},
+                 "date": "check_date", "department": "department_name", "contract": "contract_number"},
         source="https://data.cityofchicago.org/Administration-Finance/Payments/s4vu-giwb",
         notes="Payment-level rows only (older years are rolled up per vendor and contract). The data "
               "quality step finds that detailed coverage is only complete from January 2025, so the "
@@ -58,14 +58,13 @@ DATASETS = {
     ),
     "synthetic": DemoDataset(
         key="synthetic",
-        title="Synthetic ledger with planted anomalies",
+        title="Synthetic ledger with planted problems",
         file="synthetic_payments.csv",
         mapping={"payment_id": "payment_id", "vendor": "vendor_name", "date": "payment_date",
-                 "amount": "amount", "invoice_number": "invoice_number", "department": "department",
-                 "payment_method": "payment_method"},
-        source="scripts/validate.py (seed 42)",
-        notes="Generated data with known anomalies planted, used to measure each test's precision and "
-              "recall. See results/validation.md.",
+                 "amount": "amount", "invoice_number": "invoice_number", "department": "department"},
+        source="scripts/validate.py (seed 201)",
+        notes="Made-up data with known problems planted in it, used to measure accuracy. "
+              "See results/validation.md.",
     ),
 }
 
@@ -73,13 +72,18 @@ DATASETS = {
 def load_raw(key: str) -> pd.DataFrame:
     ds = DATASETS[key]
     path = DEMO_DIR / ds.file
-    return pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path, dtype=str)
+    raw = pd.read_parquet(path) if path.suffix == ".parquet" else pd.read_csv(path, dtype=str)
+    if key == "kansas_city":  # parts of one wire are numbered WI5861733A, WI5861733B...: use the wire number
+        raw["payment_no"] = raw["payment_no"].str.replace(r"^(WI\d+)[A-Z]$", r"\1", regex=True)
+    if key == "chicago":  # "DV" marks a direct voucher: a payment with no contract number
+        raw["contract_number"] = raw["contract_number"].replace("DV", None)
+    return raw
 
 
 # ------------------------------------------------------------------ persistence
 
 FRAMES = ["payments", "data_quality", "exceptions", "vendor_ranking", "score_breakdown", "name_variants",
-          "benford_digits", "benford_spikes", "vendor_benford", "monthly_rows"]
+          "benford_digits", "benford_spikes", "monthly_rows"]
 
 
 def save_result(result: AnalysisResult, folder: Path) -> None:

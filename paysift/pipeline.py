@@ -4,21 +4,17 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
+from functools import cached_property
 
 import pandas as pd
 
 from paysift.benford import benford_table, conformity, top_digit_spikes
-from paysift.checks import (
-    benford_vendor_exceptions,
-    ensure_types,
-    name_variant_exceptions,
-    prepare_pay,
-    run_row_tests,
-)
-from paysift.config import AnalysisConfig
+from paysift.checks import run_tests
+from paysift.config import SEVERAL_SIGNALS, AnalysisConfig
 from paysift.mapping import standardize
+from paysift.payments import combine_lines
 from paysift.quality import CoverageWindow, dq_frame, find_coverage_window, monthly_counts, run_quality_checks
-from paysift.scoring import score_vendors
+from paysift.scoring import review_list, score_vendors
 from paysift.vendors import add_vendor_keys, find_name_variants
 
 
@@ -26,7 +22,7 @@ from paysift.vendors import add_vendor_keys, find_name_variants
 class AnalysisResult:
     config: AnalysisConfig
     mapping: dict[str, str]
-    payments: pd.DataFrame          # analysed rows, standard columns
+    payments: pd.DataFrame          # one row per payment, standard columns
     data_quality: pd.DataFrame
     coverage: CoverageWindow | None
     window_applied: bool
@@ -41,27 +37,30 @@ class AnalysisResult:
     benford_conformity: str
     benford_n: int
     benford_spikes: pd.DataFrame
-    vendor_benford: pd.DataFrame
     monthly_rows: pd.DataFrame = field(default_factory=pd.DataFrame)  # whole file, for the coverage chart
     timings: dict[str, float] = field(default_factory=dict)
 
-    @property
+    @cached_property
     def summary(self) -> dict:
-        p, e = self.payments, self.exceptions
-        flagged_rows = e.dropna(subset=["row_id"])["row_id"].nunique()
-        flagged_amt = p.loc[p["row_id"].isin(e["row_id"].dropna()), "amount"].abs().sum()
+        p = self.payments
+        flagged = review_list(self.exceptions)
+        institution = flagged["vendor"].isin(p.loc[p["payee_type"] == "Institution", "vendor"])
         return {
             "rows_in_file": self.rows_in_file,
+            "lines_analysed": int(p["lines"].sum()),
             "payments_analysed": len(p),
             "vendors": int(p["vendor"].nunique()),
-            "total_paid": float(p["amount"].sum()),
+            "total_paid": round(float(p["amount"].sum()), 2),
+            "institution_paid": round(float(p.loc[p["payee_type"] == "Institution", "amount"].sum()), 2),
             "start": p["date"].min(),
             "end": p["date"].max(),
-            "payments_flagged": int(flagged_rows),
-            "pct_payments_flagged": round(100 * flagged_rows / max(len(p), 1), 2),
-            "amount_flagged": float(flagged_amt),
-            "vendors_flagged": int(e["vendor"].nunique()),
-            "high_priority_vendors": int((self.vendor_ranking.get("priority") == "High").sum()),
+            "payments_flagged": len(flagged),
+            "payments_several_signals": int((flagged["points"] >= SEVERAL_SIGNALS).sum()),
+            "pct_payments_flagged": round(100 * len(flagged) / max(len(p), 1), 2),
+            "amount_flagged": round(float(flagged["amount"].sum()), 2),
+            "amount_flagged_institutions": round(float(flagged.loc[institution, "amount"].sum()), 2),
+            "vendors_flagged": int(flagged["vendor"].nunique()),
+            "high_priority_vendors": int((self.vendor_ranking["priority"] == "High").sum()),
         }
 
 
@@ -86,37 +85,33 @@ def run_analysis(
     window = find_coverage_window(usable)
     applied = bool(restrict_to_coverage and window is not None and window.excluded_rows > 0)
     analysed = usable[usable["date"].between(window.start, window.end)] if applied else usable
-    analysed = analysed.reset_index(drop=True)
+    if analysed.empty:
+        raise ValueError("No usable payments were found. Check the vendor, amount and date columns.")
+    payments, lines = combine_lines(analysed)
+    payments["first_seen"] = payments["vendor"].map(usable.groupby("vendor")["date"].min())  # whole file
     mc = monthly_counts(usable)
     monthly = pd.DataFrame({"month": mc.index.to_timestamp(), "rows": mc.to_numpy()})
     monthly["analysed"] = (monthly["month"] >= window.start) & (monthly["month"] <= window.end) \
         if applied else True
 
     t1 = time.perf_counter()
-    pay = prepare_pay(analysed)
-    row_exc = run_row_tests(pay, cfg)
-    t["row_tests"] = time.perf_counter() - t1
+    variants = find_name_variants(payments, cfg.name_similarity)
+    t["name_matching"] = time.perf_counter() - t1
 
     t2 = time.perf_counter()
-    variants = find_name_variants(analysed, cfg.name_similarity)
-    t["name_variants"] = time.perf_counter() - t2
+    exceptions = run_tests(payments, lines, variants, cfg)
+    ranking, breakdown = score_vendors(exceptions, payments)
+    t["tests_and_ranking"] = time.perf_counter() - t2
 
-    t3 = time.perf_counter()
-    benford_exc, vb = benford_vendor_exceptions(analysed, cfg)
-    digits, mad, n = benford_table(analysed["amount"], digits=2)
-    spikes = top_digit_spikes(analysed, digits) if n else pd.DataFrame()
-    t["benford"] = time.perf_counter() - t3
-
-    frames = [f for f in (row_exc, benford_exc, name_variant_exceptions(variants)) if not f.empty]
-    exceptions = ensure_types(pd.concat(frames, ignore_index=True)) if frames else ensure_types(row_exc)
-    ranking, breakdown = score_vendors(exceptions, analysed, cfg)
+    digits, mad, n = benford_table(payments["amount"], digits=2)
+    spikes = top_digit_spikes(payments, digits) if n else pd.DataFrame()
     t["total"] = time.perf_counter() - t0
 
     return AnalysisResult(
-        config=cfg, mapping=mapping, payments=analysed, data_quality=dq, coverage=window,
+        config=cfg, mapping=mapping, payments=payments, data_quality=dq, coverage=window,
         window_applied=applied, rows_in_file=len(raw), rows_excluded=len(raw) - len(analysed),
         exceptions=exceptions, vendor_ranking=ranking, score_breakdown=breakdown,
         name_variants=variants, benford_digits=digits, benford_mad=mad,
         benford_conformity=conformity(mad, 2) if n else "n/a", benford_n=n,
-        benford_spikes=spikes, vendor_benford=vb, monthly_rows=monthly, timings={k: round(v, 2) for k, v in t.items()},
+        benford_spikes=spikes, monthly_rows=monthly, timings={k: round(v, 2) for k, v in t.items()},
     )

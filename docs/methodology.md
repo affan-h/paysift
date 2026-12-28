@@ -2,118 +2,173 @@
 
 The [README](../README.md) is the short version. This page has every rule, threshold and result.
 
+## From lines to payments
+
+City files list the **lines** of a payment: one check can cover several invoices or accounts. PaySift adds up lines with the same payment number, vendor and date before testing. Without this, three lines on one check look like three payments, and most "split payments" are not splits at all. Chicago's 220,577 lines are 190,647 payments; Kansas City's 101,799 lines are 30,173.
+
+Kansas City numbers the parts of one wire with a letter (`WI5861733A`, `WI5861733B`). The demo loader removes that letter so the parts count as one wire.
+
 ## The tests
-
-| Test | Why it matters | Rule (defaults) |
-|---|---|---|
-| Exact duplicate | The most common way money is paid twice | Same vendor, amount and date on different payment documents |
-| Duplicate invoice | One invoice should be paid once | Invoice numbers normalised (`INV-0042` = `42`) |
-| Near duplicate | Re-submitted invoices a few days apart | Same vendor + amount within 14 days; ≥ 1,000; amounts paid 4+ times are treated as recurring |
-| Split payment | Splitting purchases avoids approval | Parts under the limit, sum over it, within 3 days, similar sizes, unusual for that vendor (Poisson) |
-| Just below limit | Amounts chosen to dodge review | 2+ payments within 5% under the limit |
-| Unusually large | Far above the vendor's norm | Modified z-score > 3.5 on log amount (Iglewicz & Hoaglin) |
-| New vendor, large first payment | No history to compare | First payment in top 5% of all payments |
-| Benford (per vendor) | Invented amounts rarely follow Benford | 50+ payments spanning two orders of magnitude; MAD > 0.015 **and** above what chance gives for that sample size (Monte Carlo) |
-| Similar vendor name | Duplicate vendor master records | rapidfuzz token-sort ≥ 92, same digits, not just a different middle initial |
-| Round amount | Real invoices are rarely round | Multiple of 1,000 and ≥ 5,000 |
-| Weekend / holiday | Outside normal processing | Saturday, Sunday or US federal holiday |
-| Unmatched credit | Misapplied refunds, double credit memos | No matching payment in 90 days and the payment does not net positive |
-
-Overall Benford conformity uses the first-two-digit test with Nigrini's MAD cut-offs. PaySift then lists the specific amounts behind each spike, so "the file fails Benford" becomes "here is what to look at".
-
-## Risk score: deliberately simple
-
-```
-test points  = weight × (1 + min(1, log10(hits)))      1 hit = weight, 10+ hits = 2 × weight
-materiality  = up to 20 points by flagged dollars (percentile among flagged vendors)
-risk score   = Σ test points + materiality             High ≥ 75 · Medium ≥ 40 · Low
-```
-
-Strong evidence (duplicate invoice 30, duplicates 25, splits 20) outweighs weak signals (round amounts 5, weekends 5). Repeat hits count, with diminishing returns. Every score breaks down line by line in the app and the workbook. I chose a points table over a machine-learning model because an auditor has to be able to defend why a vendor is on the list, and there are no labelled outcomes to train on.
-
-## Excel workbook for auditors
-
-Sheets:
-- **Summary**
-- **Vendor Ranking**
-- **Exceptions**, joined to the payment details
-- **Score Breakdown**
-- **Tests Summary**
-- **Data Quality**
-- **Name Variants**
-- **Benford**, with a native Excel chart
-- **Methodology**
-
-Review sheets have **Reviewer / Status / Review notes** columns with a status dropdown (Not started → In review → Explained → Escalated → Closed), filters, frozen headers and priority colouring. The workbook can serve as a workpaper.
-
-## AI (Gemini): small, bounded and optional
-
-1. **Column mapping help:** when the rule-based mapper is not confident (headers like `Bnf`, `Amt_net`, `PstDt`), Gemini suggests a mapping from the column names and 5 sample rows. Suggestions are validated (the column must exist and its values must fit the field) and the user confirms them.
-2. **Vendor review memo:** Gemini rewrites PaySift's *computed* facts for one vendor into a short memo with observations and suggested audit steps. A **grounding check** rejects any draft that contains a number not present in those facts, or that uses words like "fraud". The template memo is used instead.
-
-Without a key, or if the API fails, the app falls back to rule-based mapping and a template memo. Everything else works the same.
 
 Every threshold is a field in [`paysift/config.py`](../paysift/config.py).
 
-## Results
+**Main tests** (2 points, and the payment goes on the review list)
 
-Scripts in this repo generate every number below. Nothing is typed in by hand.
+| Test | Rule (defaults) |
+|---|---|
+| Exact duplicate | Same vendor, amount and date on two different payments |
+| Duplicate invoice | Same invoice number on two payments, after cleaning (`INV-0042` = `42`) |
+| Near duplicate | Same vendor and amount within 30 days; 1,000 or more |
+| Look-alike vendor paid | Same amount within 30 days to two vendor records with almost identical names; 1,000 or more |
+| Split payment | Each part under the limit, total over it, within 5 days, not under a contract, and very unusual for that vendor (Poisson, under 0.5%) |
+| Unusually large | Modified z-score over 3.5 on the log of the amount (Iglewicz & Hoaglin); 10+ payments; 1,000 or more |
 
-### 1. Validation on planted anomalies (synthetic data)
+**Supporting tests** (1 point, vendor score only)
 
-`scripts/validate.py` generates a realistic 24-month ledger with a fixed seed: 41,870 payments to 526 vendors, including recurring charges, weekday-only processing and sequential invoice numbers. It then plants **254 anomalous payments on 66 vendors** and scores every test against them.
+| Test | Rule (defaults) |
+|---|---|
+| Just below limit | 2+ payments within 5% under the limit, not under a contract |
+| New vendor, large first payment | First payment in the file, not in its first 60 days, and in the top 5% of all payments |
+| Round amount | Multiple of 1,000, and 5,000 or more |
+| Weekend or holiday | Saturday, Sunday or US federal holiday, unless that day was at least half as busy as a typical day |
+| Unmatched credit | No payment of the same amount in the previous 90 days |
+| Similar vendor name | 92 out of 100 or more on fuzzy matching (rapidfuzz), with the same digits |
+
+Three rules remove predictable false alarms:
+
+- **Standing prices.** An amount paid to a vendor on 3 or more different days is probably rent or a fixed fee, so the exact, near and look-alike duplicate tests ignore it.
+- **Contracts.** Splitting is a way to avoid approval. A payment under a contract was approved through that contract, so the split and just-below-limit tests skip it. In Chicago, 88% of earlier split flags were on contract payments. The cost is that a split hidden inside a contract is missed.
+- **Institutions.** Pension funds, banks, insurers and public bodies receive large round payments as routine. Only the duplicate, weekend and name tests apply to them, and their money is reported separately. They are found with a keyword list in [`paysift/vendors.py`](../paysift/vendors.py), which will miss some and catch a few ordinary companies.
+
+**How the split test judges "unusual".** It looks at how often the vendor is normally paid, using the vendor's *other* payments, and works out the chance of this many payments landing within 5 days. Only groups with a chance under 0.5% are flagged.
+
+**Benford's Law** describes the whole file and is not a test. A per-vendor version failed 40% of the Chicago vendors it could judge, so it could not tell vendors apart.
+
+## Payments with several signals
+
+Each payment on the review list gets points the same way: 2 per main test, 1 per supporting test. A payment with 3 or more was flagged by at least two tests, and these come first in the app and the Excel report. Some tests overlap (a large round payment can also be unusually large), so two signals are not fully independent.
+
+## Vendor score
+
+```
+score = 2 x main tests triggered + 1 x supporting tests triggered
+High = 4 or more    Medium = 2 or 3    Low = 0 or 1
+```
+
+A test only counts if the vendor is flagged more often than average for its number of payments. A vendor with thousands of payments trips almost every test once, so without this the busiest vendors would always come first. Ties are ordered by the amount to review.
+
+Version 1 used hand-picked weights for each test. A plain count of tests did better on the tuning ledgers, so I dropped the weights.
+
+## What I took from real audit tools
+
+| Source | What it does | What PaySift does |
+|---|---|---|
+| [Diligent (ACL) payables toolkit](https://help.diligentoneplatform.com/helpdocs/highbond/en-us/Content/marketplace/toolkits/sap_erp_analysis_integration_robot.htm) | Ignores repeated lines inside one invoice; measures outliers from the vendor's median; counts exceptions per vendor | Tests whole payments; median-based outlier test; vendor score is a count of tests |
+| [Arizona Auditor General](https://www.azauditor.gov/sites/default/files/2023-11/18-406.pdf) | "The more fields that match between two transactions, the higher the risk"; strip characters from invoice numbers | Payments with several signals come first; invoice numbers are cleaned |
+| [NYC Comptroller audit](https://comptroller.nyc.gov/wp-content/uploads/documents/MD02_080A.pdf) | Adds up small purchases from one vendor in a short period and compares them with the limit | Split-payment test |
+| [Stripe guide to duplicate payments](https://stripe.com/ae/resources/more/duplicate-payments) | Warns that one supplier under two names can be paid twice unnoticed | Look-alike vendor test |
+
+Commercial tools also check bank accounts, addresses, tax IDs and who approved each payment. Public city data has none of these.
+
+## Accuracy on made-up data
+
+`scripts/validate.py` builds ledgers with planted problems and scores PaySift against them. Full detail: [results/validation.md](../results/validation.md).
+
+To avoid an exam that only asks what the rules already know:
+
+- **Normal data contains look-alikes:** round retainers, identical orders on one day, invoices paid in instalments, weekend call-outs, one-off large purchases.
+- **Planted problems don't all fit the rules:** some splits are uneven or spread over 10 days, some repeats differ by a few dollars or come a month later, some invoice numbers are mistyped beyond repair.
+- **Tuning and scoring are separate:** the score and the split and duplicate settings were chosen on seeds 1-5. An earlier version was scored on seeds 101-110, and those were retired once I had seen the results. The numbers below come from new seeds, 201-210: 10 ledgers, 443,154 payments, 3,370 planted problems.
+
+**The review list**
+
+| Payments | Listed | Correct |
+|---|---:|---:|
+| Flagged by several tests | 894 | 92% |
+| Flagged by one main test only | 4,553 | 22% |
+| Whole list | 5,447 | 34% |
+
+Public city data has no invoice numbers. Without the invoice test, 91% of payments with several signals were right.
+
+**Each test**
 
 | Test | Planted | Flagged | Precision | Recall |
 |---|---:|---:|---:|---:|
-| Exact duplicate | 30 | 30 | 100% | 100% |
-| Duplicate invoice number (re-keyed, e.g. `ABC-01234` vs `abc 1234`) | 59 | 59 | 100% | 100% |
-| Near duplicate (same amount within 14 days) | 29 | 29 | 100% | 100% |
-| Split payment around the approval limit | 60 | 114 | 22% | 42% |
-| Repeated amounts just below the limit | 25 | 179 | 13% | 96% |
-| Unusually large for this vendor | 25 | 82 | 26% | 84% |
-| New vendor with large first payment | 10 | 10 | 100% | 100% |
-| Large round-number amount | 30 | 31 | 97% | 100% |
-| Weekend / public holiday | 25 | 25 | 100% | 100% |
-| Credit with no matching payment | 20 | 20 | 100% | 100% |
-| Vendor fails Benford's Law | 4 | 4 | 100% | 100% |
-| Similar vendor name (duplicate vendor record) | 24 | 24 | 100% | 100% |
+| Exact duplicate (same vendor, amount and date) | 300 | 537 | 45% | 80% |
+| Duplicate invoice number | 700 | 1,020 | 51% | 75% |
+| Near duplicate (same vendor and amount within days) | 400 | 256 | 64% | 41% |
+| Same amount paid to a look-alike vendor record | 121 | 31 | 94% | 24% |
+| Possible split payment around approval limit | 1,051 | 2,777 | 19% | 50% |
+| Unusually large for this vendor | 300 | 1,421 | 16% | 78% |
+| Just below approval limit | 328 | 2,066 | 8% | 52% |
+| New vendor with large first payment | 120 | 146 | 64% | 78% |
+| Large round-number amount | 300 | 5,278 | 4% | 75% |
+| Paid on a weekend or public holiday | 250 | 1,270 | 20% | 100% |
+| Credit with no matching payment | 200 | 469 | 43% | 100% |
+| Similar vendor name (possible duplicate vendor record) | 298 | 201 | 94% | 63% |
 
-**Vendor ranking:** 100% of the top 10 vendors and 80% of the top 25 had planted anomalies. ROC AUC is **0.916**, and all 13 "High" priority vendors were planted ones.
+Precision is the share of flags that were right. Recall is the share of planted problems found. A flag on a problem planted for a *different* test counts as wrong here.
 
-**The honest part:** split payments are the hardest test. 27% of payments fall in the range where a split part would sit, so two payments that happen to add up past the limit are common by chance. The report shows how each rule condition trades recall for precision:
+**Vendor ranking.** 31% of vendors had a planted problem. 79% of High vendors did.
 
-| Split rule | Flagged | Precision | Recall |
+| Ranked by | Top 10 | Top 25 | AUC |
 |---|---:|---:|---:|
-| Each part under the limit, sum over it (7 days) | 5,153 | 1% | 100% |
-| + window 3 days | 3,259 | 2% | 85% |
-| + similar part sizes (largest / smallest ≤ 1.5) | 1,425 | 3% | 68% |
-| + unusual for this vendor (Poisson p < 0.05) **[default]** | 114 | 22% | 42% |
-| stricter: Poisson p < 0.01 | 25 | 68% | 28% |
+| Number of different tests | 96% | 88% | 0.831 |
+| PaySift score | 91% | 88% | 0.823 |
+| Version 1 (hand-picked weights) | 87% | 85% | 0.801 |
+| Number of flags | 58% | 28% | 0.764 |
+| Flagged amount | 64% | 67% | 0.723 |
+| Total paid | 27% | 30% | 0.496 |
+| Number of payments | 34% | 34% | 0.466 |
 
-The outlier test's precision counts 32 flags on rows planted for *other* tests (a large round amount is also an outlier) as false positives. Full detail: [results/validation.md](../results/validation.md).
+The score beats ranking by money or by number of flags. It is about level with simply counting tests, so its main advantage is that busy vendors don't crowd the top of a real list.
 
-### 2. City of Chicago vendor payments (real data)
+**Split payments, one condition at a time**
 
-Source: [data.cityofchicago.org (s4vu-giwb)](https://data.cityofchicago.org/Administration-Finance/Payments/s4vu-giwb). Snapshot taken 4 Dec 2026.
+| Rule | Flagged | False alarms | Precision | Recall |
+|---|---:|---:|---:|---:|
+| Under the limit each, over it together, within 5 days | 50,834 | 49,882 | 2% | 91% |
+| + unusual for this vendor (under 5% likely) | 10,068 | 9,299 | 8% | 73% |
+| + very unusual (under 0.5% likely, default) | 2,777 | 2,249 | 19% | 50% |
 
-- **The data quality step found that the file mixes two kinds of data.** Older records are rolled up per vendor and contract, and only rows with a full date are individual payments. Even those are only complete from January 2025, so PaySift analysed **220,577 payments worth $20.44B** (Jan 2025 to Nov 2026) and left out 151,409 rows from thin months, with the reason stated.
-- **16,153 payments (7.32%) worth $4.60B** are exceptions for review, across 3,617 vendors. **377 vendors** are High priority.
-- **5,652 payments repeat the same vendor, amount and date on a different payment document ($819.0M).** Herc Rentals has the most (812).
-- **The amounts as a whole do not follow Benford's Law** (first-two-digit MAD 0.0023, Nigrini "nonconformity"). The biggest spike is amounts starting "50", driven by **$50.00 paid 5,554 times**, a fixed-fee pattern. This is the textbook reason a Benford flag is a prompt to investigate, not a verdict.
-- **138 groups of near-identical vendor names**, e.g. "LAKESHORE RECYCLING SYSTEMS" / "LAKESHORE RECYCLING SYSTEM" and "SECRETARY OF STATE" / "SECRETERY OF STATE".
-- No payments are dated on a weekend or holiday. Chicago's check dates are all business days.
+The made-up ledgers have no contract numbers, so the contract rule is not part of these numbers.
 
-### 3. Kansas City, MO vendor payments 2025 (real data, different structure)
+## City of Chicago (real data)
 
-Source: [data.kcmo.org (u8bc-eqh2)](https://data.kcmo.org/Finance/Vendor-Payments-Calendar-Year-2025/u8bc-eqh2). This is a second dataset with different columns (check number, payment method, fund, account), used to show that PaySift generalises.
+Source: [data.cityofchicago.org (s4vu-giwb)](https://data.cityofchicago.org/Administration-Finance/Payments/s4vu-giwb), snapshot of 4 Dec 2026. All results: [findings_chicago.md](../results/findings_chicago.md).
 
-- **The portal's description has the two amount columns the wrong way round.** It calls `payment_amount` the check total. In the data, `payment_amount` is the line amount, and `sum_amount` is the check total repeated on every line: summing it gives **$35.98B instead of $2.09B (17.2× too high)**. PaySift's "amount repeated on every line" check passes the correct column and **warns on the wrong one** ([evidence](../results/kansas_city_amount_columns.md)).
-- **One source dominates the exceptions:** 11,461 of 17,683 row-level exceptions (65%) are negative pension-trust lines for Northern Trust. PaySift reports this so the auditor can confirm whether those rows belong in scope before reviewing the rest.
-- 476 same-day duplicate payments on different checks ($11.2M), 211 split-payment clusters and 479 weekend or holiday payments.
+- **The file mixes two kinds of data.** Older contract payments are rolled into summaries, and single payments are only complete from January 2025. PaySift analysed January 2025 to November 2026 and left out 151,409 rows.
+- **5,172 of 190,647 payments (2.71%) are on the review list, and 381 have several signals.** For ordinary vendors the list is $456.9M of $11.44B.
+- **A good example of a flag that needs a person:** $1,000,000 is recorded for "PEOPLES GAS LIGHT & COKE/COKE FLEET" and again for "PEOPLE'S GAS LIGHTS & COKE COOK FLEET", on the same day. Both have the same voucher number and contract, so it may be one payment listed twice rather than two payments. Only the city's records can settle it.
+- **Institutions have another $933.8M on the list.** $651.2M of it is two payments to the Municipal Employee Pension Fund, each matching another payment made to the fund on the same day. The city may simply pay its contribution in equal parts. The data can't settle it.
+- **1,893 payments repeat the same vendor, amount and day.** Many could be normal, such as several identical rentals billed at once.
+- **Nine of the ten top-ranked vendors look like community nonprofits.** One likely reason is that they are repaid under several grants on the same day. That is a pattern to understand first, not evidence against them.
+- **A third of the split flags are one book supplier,** Ingram Library Services (443 of 1,289). Vendors who are paid in bursts still fool the split test.
+- **No payment is dated on a weekend or holiday.**
+
+## Kansas City, MO 2025 (real data, different structure)
+
+Source: [data.kcmo.org (u8bc-eqh2)](https://data.kcmo.org/Finance/Vendor-Payments-Calendar-Year-2025/u8bc-eqh2). All results: [findings_kansas_city.md](../results/findings_kansas_city.md).
+
+- **The portal describes the two amount columns the wrong way round.** `sum_amount` is the check total repeated on every line. Adding it up gives $35.98B instead of $2.09B. PaySift's quality check warns about the wrong column and passes the right one ([evidence](../results/kansas_city_amount_columns.md)).
+- **670 of 30,173 payments (2.22%) are on the review list, and 37 have several signals.** For ordinary vendors that is $41.1M of $1.36B.
+
+## Excel report
+
+Sheets: Summary, Payments to Review, Vendor Ranking, Exceptions, Score Breakdown, Tests Summary, Data Quality, Name Variants, Benford, Methodology. The review sheets have **Reviewer / Status / Review notes** columns, so the workbook can be used as a workpaper.
+
+## AI (Gemini): optional and limited
+
+| Helper | What Gemini receives | What stops a bad answer |
+|---|---|---|
+| Suggest column matches | Column names, and the *format* of 5 values per column (`Acme 42` becomes `Aaaa 99`) | The column must exist, its values must fit, and the user confirms |
+| Suggest next steps in a memo | The names of the tests triggered. No vendor name, no amounts | Each step must start with a checking verb and contain no number or accusing word. Otherwise a standard list is used |
+
+PaySift writes every fact and number in the memo itself. The word checks are simple and can be fooled, so a person should read the memo before using it. A small check on made-up data is in [results/ai_check.md](../results/ai_check.md).
 
 ## Applying this to insurance claim payouts
 
-Claim payouts are outgoing payments, so the same pipeline applies with a different column mapping. The claimant or payee maps to "vendor", the claim number to "invoice", and the adjuster or branch to "department".
+Claim payouts are outgoing payments, so the same steps should apply with a different column mapping. I have not tested this on claims data. The claimant or payee maps to "vendor", the claim number to "invoice", and the adjuster or branch to "department".
 
 | Test | Claims version |
 |---|---|
@@ -122,30 +177,26 @@ Claim payouts are outgoing payments, so the same pipeline applies with a differe
 | New vendor, large first payment | A new payee (repair shop, provider) receiving a large first payout |
 | Similar names | Look-alike payees or one provider under several records |
 | Round amounts | Estimated settlements rather than invoiced repair costs |
-| Benford per payee | Claim amounts that look invented |
 | Weekend / holiday | Payments released outside normal processing |
-| Score by department | Rank adjusters or branches instead of vendors to target reviews |
 
 Fields worth adding for claims: date of loss (payment before loss, or very soon after the policy starts), policy number (several claimants paid to one bank account), and the reserve compared with the payout.
 
+Ranking adjusters or branches instead of vendors would be a natural next step. PaySift does not do that today.
+
 ## Limitations
 
-- **Approval limit is an assumption.** The public datasets do not publish one, so 10,000 is a placeholder that you can change in the app.
-- **No ground truth on real data.** The real-data numbers are exceptions for review, not confirmed errors. Accuracy is measured only on synthetic data, which has its own assumptions (e.g. planted splits have similar part sizes).
-- **Limited fields:** no invoice numbers, bank details or approver IDs in the public data. That rules out the strongest tests (same bank account for different vendors, segregation of duties).
-- **Split and just-below tests are noisy by nature,** so they carry modest weights and their trade-offs are published above.
-- **"New vendor" means new in the file.** Vendors first seen soon after the data starts are excluded (a 60-day grace period).
-- **Fuzzy name matching** finds look-alikes, some of which are different organisations (e.g. Northern vs Northeastern Illinois University). That is why variants are listed for review, never merged.
-- **Weekend and holiday rules use the US federal calendar.**
+- **Accuracy is measured on made-up data.** The ledgers rest on my assumptions about what normal and problem payments look like. Real accuracy is unknown.
+- **The approval limit is an assumption.** The cities don't publish one, so 10,000 is a placeholder.
+- **Limited fields.** No invoice numbers, bank details or approver names in the city data. That rules out the strongest tests, such as two vendors sharing a bank account.
+- **"New vendor" means new in the file.**
+- **Similar names can be different organisations.** They are listed for review and never merged.
 
 ## Design choices
 
 | Choice | Why |
 |---|---|
-| **DuckDB SQL for the tests** | Each rule reads as a query an auditor can follow (window functions, self-joins, anti-joins), and all ten row-level tests run on 220k Chicago payments in about 1.5 seconds |
-| **pandas + scipy** for statistics | Benford tables, modified z-scores, Poisson tail probabilities and Monte Carlo limits |
-| **rapidfuzz** for names | Fast fuzzy matching with blocking, so 26k Chicago vendor names are compared in about 9 seconds |
-| **Points table, not ML** | Explainable to an auditor; no labelled outcomes exist to train on |
-| **Streamlit** | One free deploy and one link for the demo; the engine is a plain Python package, so the same code powers the FastAPI service |
-| **Pydantic** | One typed config object holds every threshold, and the AI answers are schema-validated |
-| **Precomputed demo results** | The demo opens instantly; changing a setting re-runs the full pipeline live |
+| DuckDB SQL for the tests | Each rule reads as one query an auditor can follow |
+| pandas and scipy | Adding up lines, scoring, Benford tables and Poisson probabilities |
+| rapidfuzz | Fast comparison of 26,000 vendor names |
+| Points, not machine learning | Easy to explain, and there are no labelled outcomes to train on |
+| Saved demo results | The demo opens instantly; changing a setting runs the full analysis again |

@@ -39,7 +39,6 @@ def main(keys: list[str] | None = None) -> None:
             "summary": summary, "headlines": headline_findings(result),
             "tests": test_summary(result).to_dict(orient="records"),
             "priority_counts": result.vendor_ranking["priority"].value_counts().to_dict(),
-            "timings": result.timings,
         }, indent=2, default=str))
         print(f"\n=== {ds.title} ({result.timings['total']}s)")
         for h in headline_findings(result):

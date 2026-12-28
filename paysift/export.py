@@ -14,41 +14,41 @@ from datetime import datetime
 import pandas as pd
 
 from paysift.checks import TEST_LABELS, TEST_RATIONALE
-from paysift.config import AnalysisConfig
+from paysift.config import MAIN_POINTS, MAIN_TESTS, SUPPORTING_POINTS, AnalysisConfig
 from paysift.insights import headline_findings, test_summary
 from paysift.pipeline import AnalysisResult
+from paysift.scoring import review_list
 
 STATUSES = ["Not started", "In review", "Explained - no issue", "Escalated", "Closed"]
 REVIEW_COLS = ["Reviewer", "Status", "Review notes"]
 
 TEST_SETTINGS = {
-    "duplicate_exact": lambda c: "Same vendor key, amount and date; different payment document",
-    "duplicate_invoice": lambda c: "Normalised invoice number per vendor",
-    "duplicate_near": lambda c: f"Within {c.near_duplicate_days} days; amount >= {c.materiality:,.0f}; "
-                                f"excludes amounts paid 4+ times",
-    "split_payment": lambda c: f"Limit {c.approval_threshold:,.0f}; window {c.split_window_days} days; parts "
-                               f">= {c.split_min_fraction:.0%} of limit; max/min <= {c.split_max_ratio}; "
-                               f"Poisson p < {c.split_max_probability}",
+    "duplicate_exact": lambda c: f"Ignores amounts paid on {c.standing_price_days}+ different days",
+    "duplicate_invoice": lambda c: "Ignores case, punctuation, leading zeros and an INV prefix",
+    "duplicate_near": lambda c: f"Within {c.near_duplicate_days} days; {c.materiality:,.0f} or more; ignores amounts "
+                                f"paid on {c.standing_price_days}+ different days",
+    "duplicate_lookalike": lambda c: f"Vendor names {c.name_similarity:.0f}+ out of 100 alike; within "
+                                     f"{c.near_duplicate_days} days; {c.materiality:,.0f} or more",
+    "split_payment": lambda c: f"Limit {c.approval_threshold:,.0f}; within {c.split_window_days} days; under "
+                               f"{c.split_max_probability:.1%} likely at the vendor's normal pace; not under a contract",
+    "vendor_outlier": lambda c: f"Modified z-score over {c.outlier_z}; {c.outlier_min_history}+ payments; "
+                                f"{c.materiality:,.0f} or more",
     "just_below_threshold": lambda c: f"Within {c.just_below_band:.0%} under {c.approval_threshold:,.0f}; "
-                                      f"{c.just_below_min_count}+ per vendor",
-    "vendor_outlier": lambda c: f"Modified z > {c.outlier_z} on log amount; {c.outlier_min_history}+ payments; "
-                                f"amount >= {c.materiality:,.0f}",
-    "new_vendor_large": lambda c: f"First payment above P{c.new_vendor_percentile * 100:.0f}; first seen > "
-                                  f"{c.new_vendor_grace_days} days after data start",
-    "benford_vendor": lambda c: f"{c.benford_min_count}+ payments; P95/P5 >= 100; MAD > 0.015 and > chance "
-                                f"(99%)",
-    "name_variant": lambda c: f"token_sort_ratio >= {c.name_similarity:.0f}; same digits",
-    "round_amount": lambda c: f"Multiple of {c.round_amount_unit:,.0f}; amount >= {c.round_amount_min:,.0f}",
-    "weekend_holiday": lambda c: "Saturday, Sunday or US federal holiday",
-    "negative_amount": lambda c: "No same-amount payment in prior 90 days; payment does not net positive",
+                                      f"{c.just_below_min_count}+ per vendor; not under a contract",
+    "new_vendor_large": lambda c: f"Top {1 - c.new_vendor_percentile:.0%} of payments; not in the first "
+                                  f"{c.new_vendor_grace_days} days",
+    "round_amount": lambda c: f"Multiple of {c.round_amount_unit:,.0f}; {c.round_amount_min:,.0f} or more",
+    "weekend_holiday": lambda c: f"Ignores days at least {c.normal_day_share:.0%} as busy as a typical day",
+    "negative_amount": lambda c: "No payment of the same amount in the previous 90 days",
+    "name_variant": lambda c: f"Similarity {c.name_similarity:.0f} out of 100 or more; same digits",
 }
 
 
 def methodology_frame(cfg: AnalysisConfig) -> pd.DataFrame:
-    w = cfg.weights.model_dump()
     return pd.DataFrame([
-        {"Test": TEST_LABELS[t], "Why it matters": TEST_RATIONALE[t], "Settings used": TEST_SETTINGS[t](cfg),
-         "Weight (points)": w[t]}
+        {"Test": TEST_LABELS[t], "Type": "Main" if t in MAIN_TESTS else "Supporting",
+         "Points": MAIN_POINTS if t in MAIN_TESTS else SUPPORTING_POINTS,
+         "Why it matters": TEST_RATIONALE[t], "Settings used": TEST_SETTINGS[t](cfg)}
         for t in TEST_LABELS
     ])
 
@@ -84,7 +84,6 @@ def build_workbook(result: AnalysisResult, title: str = "PaySift review") -> byt
     with pd.ExcelWriter(buf, engine="xlsxwriter", datetime_format="yyyy-mm-dd", date_format="yyyy-mm-dd") as w:
         wb = w.book
         money = wb.add_format({"num_format": "#,##0.00"})
-        pct = wb.add_format({"num_format": "0.0"})
         wrap = wb.add_format({"text_wrap": True, "valign": "top"})
         bold = wb.add_format({"bold": True})
         h1 = wb.add_format({"bold": True, "font_size": 16, "font_color": "#1F3A5F"})
@@ -102,12 +101,13 @@ def build_workbook(result: AnalysisResult, title: str = "PaySift review") -> byt
         s = result.summary
         facts = [
             ("Rows in file", f"{s['rows_in_file']:,}"),
-            ("Payments analysed", f"{s['payments_analysed']:,}"),
+            ("Payments analysed", f"{s['payments_analysed']:,} (from {s['lines_analysed']:,} lines)"),
             ("Period", f"{s['start']:%Y-%m-%d} to {s['end']:%Y-%m-%d}"),
             ("Vendors", f"{s['vendors']:,}"),
             ("Total paid", f"{s['total_paid']:,.2f}"),
-            ("Payments flagged", f"{s['payments_flagged']:,} ({s['pct_payments_flagged']}%)"),
-            ("Amount flagged", f"{s['amount_flagged']:,.2f}"),
+            ("Payments to review", f"{s['payments_flagged']:,} ({s['pct_payments_flagged']}%)"),
+            ("Amount to review: vendors", f"{s['amount_flagged'] - s['amount_flagged_institutions']:,.2f}"),
+            ("Amount to review: institutions", f"{s['amount_flagged_institutions']:,.2f}"),
             ("Vendors flagged / High priority", f"{s['vendors_flagged']:,} / {s['high_priority_vendors']:,}"),
             ("Approval limit used", f"{cfg.approval_threshold:,.0f} (set this to your organisation's limit)"),
         ]
@@ -129,6 +129,7 @@ def build_workbook(result: AnalysisResult, title: str = "PaySift review") -> byt
         r += 1
         ws.write(r, 0, "Sheets", bold)
         for name, desc in [
+            ("Payments to Review", "Each payment on the review list once, most signals first, with review columns"),
             ("Vendor Ranking", "Vendors ordered by risk score, with review columns"),
             ("Exceptions", "Every flagged payment with the reason, filterable by test"),
             ("Score Breakdown", "How each vendor's score was built, test by test"),
@@ -136,23 +137,27 @@ def build_workbook(result: AnalysisResult, title: str = "PaySift review") -> byt
             ("Data Quality", "Checks run before analysis"),
             ("Name Variants", "Groups of near-identical vendor names"),
             ("Benford", "First-two-digit distribution vs Benford's Law, with chart"),
-            ("Methodology", "What each test does, settings used and weights"),
+            ("Methodology", "What each test does, settings used and points"),
         ]:
             ws.write(r, 1, f"{name}: {desc}")
             r += 1
 
+        # ---- Payments to review
+        pr = review_list(result.exceptions).rename(columns={
+            "row_id": "Source row", "vendor": "Vendor", "date": "Date", "amount": "Amount", "points": "Points",
+            "tests": "Tests", "why": "Why flagged"})
+        _write_table(w, pr, "Payments to Review", {"Amount": money, "Why flagged": wrap, "Tests": wrap},
+                     {"Vendor": 36, "Tests": 45, "Why flagged": 70, "Review notes": 40}, review=True)
+
         # ---- Vendor ranking
         vr = result.vendor_ranking.rename(columns={
-            "rank": "Rank", "vendor": "Vendor", "risk_score": "Risk score", "priority": "Priority",
-            "tests_triggered": "Tests triggered", "reasons": "Reasons (hits)", "flagged_payments": "Flagged payments",
-            "flagged_amount": "Flagged amount", "payments": "Payments", "total_paid": "Total paid",
-            "pct_of_vendor_spend_flagged": "% of vendor spend flagged", "test_points": "Test points",
-            "materiality_points": "Materiality points", "raw_names": "Names as recorded"})
+            "rank": "Rank", "vendor": "Vendor", "payee_type": "Payee type", "risk_score": "Risk score",
+            "priority": "Priority", "tests_triggered": "Tests triggered", "reasons": "Reasons (flags)",
+            "flagged_payments": "Payments to review", "flagged_amount": "Amount to review", "payments": "Payments",
+            "total_paid": "Total paid", "raw_names": "Names as recorded"})
         _write_table(w, vr, "Vendor Ranking",
-                     {"Flagged amount": money, "Total paid": money, "% of vendor spend flagged": pct,
-                      "Reasons (hits)": wrap},
-                     {"Vendor": 38, "Reasons (hits)": 70, "Names as recorded": 40, "Review notes": 40},
-                     review=True)
+                     {"Amount to review": money, "Total paid": money, "Reasons (flags)": wrap},
+                     {"Vendor": 38, "Reasons (flags)": 70, "Names as recorded": 40, "Review notes": 40}, review=True)
         ws = w.sheets["Vendor Ranking"]
         if len(vr):
             pcol = vr.columns.get_loc("Priority")
@@ -166,30 +171,31 @@ def build_workbook(result: AnalysisResult, title: str = "PaySift review") -> byt
         # ---- Exceptions with payment details
         exc = result.exceptions.copy()
         details = [c for c in ["row_id", "vendor_raw", "payment_id", "invoice_number", "department",
-                               "reference", "payment_method", "description"] if c in result.payments.columns]
+                               "contract", "reference", "payment_method", "description"] if c in result.payments.columns]
         exc = exc.merge(result.payments[details], on="row_id", how="left")
         exc.insert(1, "Test", exc["test"].map(TEST_LABELS))
+        exc.insert(2, "Type", ["Main" if t in MAIN_TESTS else "Supporting" for t in exc["test"]])
         rank = result.vendor_ranking.set_index("vendor")["rank"]
         exc.insert(0, "Vendor rank", exc["vendor"].map(rank).astype("Int64"))
         exc = exc.drop(columns="test").sort_values(["Vendor rank", "Test", "date"])
         exc = exc.rename(columns={"vendor": "Vendor", "row_id": "Source row", "date": "Date", "amount": "Amount",
                                   "group_key": "Group", "detail": "Why flagged", "vendor_raw": "Vendor as recorded",
                                   "payment_id": "Payment ID", "invoice_number": "Invoice", "department": "Department",
-                                  "reference": "Reference", "payment_method": "Method",
+                                  "contract": "Contract", "reference": "Reference",
+                                  "payment_method": "Method",
                                   "description": "Description"})
         _write_table(w, exc, "Exceptions", {"Amount": money, "Why flagged": wrap},
                      {"Vendor": 32, "Test": 34, "Why flagged": 60, "Vendor as recorded": 32, "Review notes": 40},
                      review=True)
 
         # ---- Score breakdown
-        bd = result.score_breakdown.copy()
-        bd["test"] = bd["test_label"]
-        _write_table(w, bd.drop(columns="test_label").rename(columns={
-            "vendor": "Vendor", "test": "Test", "hits": "Hits", "weight": "Weight", "points": "Points"}),
-            "Score Breakdown", {}, {"Vendor": 38, "Test": 50})
+        bd = result.score_breakdown.drop(columns="test").rename(columns={
+            "vendor": "Vendor", "test_label": "Test", "hits": "Flags", "above_average": "Above average rate",
+            "points": "Points"})
+        _write_table(w, bd, "Score Breakdown", {}, {"Vendor": 38, "Test": 50})
 
         ts = test_summary(result).drop(columns="test").rename(columns={
-            "label": "Test", "exceptions": "Exceptions", "vendors": "Vendors", "amount": "Amount"})
+            "label": "Test", "type": "Type", "exceptions": "Flags", "vendors": "Vendors", "amount": "Amount"})
         _write_table(w, ts, "Tests Summary", {"Amount": money}, {"Test": 55})
 
         dq = result.data_quality.rename(columns={"check": "Check", "status": "Status", "count": "Rows",
@@ -240,10 +246,11 @@ def build_workbook(result: AnalysisResult, title: str = "PaySift review") -> byt
         ws = w.sheets["Methodology"]
         r = len(TEST_LABELS) + 3
         for line_ in [
-            "Risk score = sum over tests of weight x (1 + min(1, log10(hits))) + materiality points.",
-            f"Materiality points = up to {cfg.materiality_points:.0f}, by the vendor's flagged dollars "
-            "(percentile rank among flagged vendors).",
-            "Priority: High >= 75, Medium >= 40, otherwise Low.",
+            f"Risk score = {MAIN_POINTS} points per main test + {SUPPORTING_POINTS} per supporting test.",
+            "A test only earns points if the vendor is flagged more often than average for its number of payments.",
+            "Priority: High = 4 or more, Medium = 2 or 3, Low = 0 or 1. Ties are ordered by amount to review.",
+            "A payment is on the review list if at least one main test flags it. Payments get points the same way.",
+            "Only duplicate, weekend and name tests apply to institutions (pension funds, banks, public bodies).",
             "Vendor names are compared after removing case, punctuation and legal suffixes (Inc, LLC, Co...).",
         ]:
             ws.write(r, 0, line_)

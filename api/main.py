@@ -11,7 +11,6 @@ Endpoints
 
 from __future__ import annotations
 
-import io
 import json
 
 import pandas as pd
@@ -20,6 +19,7 @@ from fastapi.responses import Response
 
 from paysift import AnalysisConfig, __version__, run_analysis
 from paysift.export import build_workbook
+from paysift.files import read_table
 from paysift.insights import headline_findings, test_summary
 from paysift.mapping import suggest_mapping
 
@@ -33,13 +33,10 @@ def _read(upload: UploadFile) -> pd.DataFrame:
     data = upload.file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise HTTPException(413, "File larger than 50 MB")
-    name = (upload.filename or "").lower()
     try:
-        if name.endswith((".xlsx", ".xls")):
-            return pd.read_excel(io.BytesIO(data), dtype=str)
-        return pd.read_csv(io.BytesIO(data), dtype=str)
-    except Exception as exc:
-        raise HTTPException(400, f"Could not read file: {exc}") from exc
+        return read_table(upload.filename or "", data)
+    except ValueError as error:
+        raise HTTPException(400, f"Could not read file: {error}") from error
 
 
 def _run(upload: UploadFile, mapping: str | None, approval_threshold: float, restrict: bool):
@@ -49,6 +46,8 @@ def _run(upload: UploadFile, mapping: str | None, approval_threshold: float, res
             m = json.loads(mapping)
         except json.JSONDecodeError as exc:
             raise HTTPException(400, "mapping must be JSON, e.g. {\"vendor\": \"Payee\"}") from exc
+        if not isinstance(m, dict) or not all(isinstance(c, str) for c in m.values()):
+            raise HTTPException(422, "mapping must be an object of field: column name")
     else:
         sug = suggest_mapping(raw)
         if sug.missing_required:

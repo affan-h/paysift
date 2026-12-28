@@ -1,118 +1,115 @@
 {
   "summary": {
     "rows_in_file": 101799,
-    "payments_analysed": 101799,
+    "lines_analysed": 101799,
+    "payments_analysed": 30173,
     "vendors": 5996,
     "total_paid": 2090812334.57,
+    "institution_paid": 727482250.31,
     "start": "2025-01-03 00:00:00",
     "end": "2025-12-31 00:00:00",
-    "payments_flagged": 17487,
-    "pct_payments_flagged": 17.18,
-    "amount_flagged": 600679690.79,
-    "vendors_flagged": 1147,
-    "high_priority_vendors": 37
+    "payments_flagged": 670,
+    "payments_several_signals": 37,
+    "pct_payments_flagged": 2.22,
+    "amount_flagged": 41189652.18,
+    "amount_flagged_institutions": 121547.81,
+    "vendors_flagged": 323,
+    "high_priority_vendors": 25
   },
   "headlines": [
-    "Analysed 101,799 payments to 5,996 vendors worth $2.09B, 03 Jan 2025 to 31 Dec 2025.",
-    "17,487 payments (17.18%) worth $600.7M are exceptions for review, across 1,147 vendors; 37 vendors are High priority.",
-    "One source dominates: 11,461 of 17,683 row-level exceptions (65%) are 'Credit with no matching payment' for NORTHERN TRUST. Worth confirming these rows belong in scope before reviewing the rest.",
-    "Top of the review list: LIPPERT MECHANICAL SERVICE (score 143.0, 7 tests: Exact duplicate (same vendor, amount and date) (6); Near duplicate (same vendor and amount within days) (5)).",
-    "Flagged dollars are concentrated: 10 vendors hold 55% of them, led by BLUE CROSS BLUE SHIELD OF KC ($87.4M).",
-    "476 payments repeat the same vendor, amount and date on a different payment document ($11.2M); most often for ST LOUIS COUNTY SHERIFFS OFFICE (31).",
-    "211 clusters of possible split payments (1,151 payments) sit under the 10,000 approval limit but add up past it.",
-    "Benford first-two-digit test on 98,232 amounts: MAD 0.0013 (Acceptable conformity). The biggest spike is amounts starting '47' (1,005 more than expected), led by 47.00 paid 1,190 times.",
-    "22 groups of near-identical vendor names, e.g. \"ECONOMIC DEVELOPMENT\" / \"ECONOMIC DEVELOPMT\".",
-    "479 payments are dated on a weekend or US federal holiday."
+    "670 of 30,173 payments (2.22%) are on the review list. 37 of them were flagged by several tests, so start there.",
+    "For ordinary vendors that is $41.1M of $1.36B paid (3.0%). Pension funds, banks and public bodies are counted separately: $121.5K of $727.5M.",
+    "25 of 5,996 vendors are High priority. Start with ECONOMIC DEVELOPMENT, which triggered 4 of the 12 tests.",
+    "Ten vendors hold 60% of the flagged vendor money, led by SP PLUS ($10.5M).",
+    "301 payments repeat the same vendor, amount and day as another payment, most often for KANSAS CITY MUNICIPAL COURT (13).",
+    "22 groups of payments stay under the $10,000 approval limit but add up past it.",
+    "22 groups of vendors have almost identical names, such as ECONOMIC DEVELOPMENT and ECONOMIC DEVELOPMT."
   ],
   "tests": [
     {
-      "test": "negative_amount",
-      "label": "Credit with no matching payment",
-      "exceptions": 13105,
-      "vendors": 24,
-      "amount": 117894350.78999999
-    },
-    {
-      "test": "split_payment",
-      "label": "Possible split payment around approval limit",
-      "exceptions": 1151,
-      "vendors": 142,
-      "amount": 5241071.9
-    },
-    {
-      "test": "round_amount",
-      "label": "Large round-number amount",
-      "exceptions": 1064,
-      "vendors": 492,
-      "amount": 288089000.0
+      "test": "duplicate_exact",
+      "label": "Exact duplicate (same vendor, amount and date)",
+      "type": "main",
+      "exceptions": 301,
+      "vendors": 154,
+      "amount": 252698.56
     },
     {
       "test": "vendor_outlier",
       "label": "Unusually large for this vendor",
-      "exceptions": 747,
-      "vendors": 171,
-      "amount": 152981244.4
-    },
-    {
-      "test": "weekend_holiday",
-      "label": "Paid on a weekend or public holiday",
-      "exceptions": 479,
-      "vendors": 117,
-      "amount": 5779201.790000001
-    },
-    {
-      "test": "duplicate_exact",
-      "label": "Exact duplicate (same vendor, amount and date)",
-      "exceptions": 476,
-      "vendors": 193,
-      "amount": 11153842.3
-    },
-    {
-      "test": "just_below_threshold",
-      "label": "Just below approval limit",
-      "exceptions": 253,
-      "vendors": 67,
-      "amount": 2464402.89
+      "type": "main",
+      "exceptions": 205,
+      "vendors": 94,
+      "amount": 36379237.989999995
     },
     {
       "test": "duplicate_near",
       "label": "Near duplicate (same vendor and amount within days)",
-      "exceptions": 222,
-      "vendors": 126,
-      "amount": 3125957.8200000003
+      "type": "main",
+      "exceptions": 89,
+      "vendors": 79,
+      "amount": 3710627.4299999997
+    },
+    {
+      "test": "split_payment",
+      "label": "Possible split payment around approval limit",
+      "type": "main",
+      "exceptions": 85,
+      "vendors": 20,
+      "amount": 498524.63999999996
+    },
+    {
+      "test": "duplicate_lookalike",
+      "label": "Same amount paid to a look-alike vendor record",
+      "type": "main",
+      "exceptions": 1,
+      "vendors": 1,
+      "amount": 420500.0
+    },
+    {
+      "test": "round_amount",
+      "label": "Large round-number amount",
+      "type": "supporting",
+      "exceptions": 595,
+      "vendors": 404,
+      "amount": 73092000.0
     },
     {
       "test": "new_vendor_large",
       "label": "New vendor with large first payment",
-      "exceptions": 186,
-      "vendors": 186,
-      "amount": 79556399.41999999
+      "type": "supporting",
+      "exceptions": 77,
+      "vendors": 77,
+      "amount": 70916943.55
+    },
+    {
+      "test": "just_below_threshold",
+      "label": "Just below approval limit",
+      "type": "supporting",
+      "exceptions": 75,
+      "vendors": 25,
+      "amount": 732326.7599999998
     },
     {
       "test": "name_variant",
       "label": "Similar vendor name (possible duplicate vendor record)",
+      "type": "supporting",
       "exceptions": 47,
       "vendors": 47,
       "amount": NaN
     },
     {
-      "test": "benford_vendor",
-      "label": "Vendor amounts do not follow Benford's Law",
-      "exceptions": 36,
-      "vendors": 36,
-      "amount": NaN
+      "test": "negative_amount",
+      "label": "Credit with no matching payment",
+      "type": "supporting",
+      "exceptions": 38,
+      "vendors": 16,
+      "amount": 182792.14
     }
   ],
   "priority_counts": {
-    "Low": 909,
-    "Medium": 201,
-    "High": 37
-  },
-  "timings": {
-    "map_and_quality": 0.71,
-    "row_tests": 1.38,
-    "name_variants": 0.9,
-    "benford": 0.48,
-    "total": 5.55
+    "Low": 445,
+    "Medium": 328,
+    "High": 25
   }
 }

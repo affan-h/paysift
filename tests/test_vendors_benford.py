@@ -1,8 +1,8 @@
 import numpy as np
 import pandas as pd
 
-from paysift.benford import benford_table, chance_mad_limit, conformity, expected, leading_digits, vendor_benford
-from paysift.vendors import find_name_variants, normalize_vendor
+from paysift.benford import benford_table, conformity, expected, leading_digits
+from paysift.vendors import find_name_variants, normalize_vendor, payee_type
 
 
 def test_normalize_vendor_removes_case_punctuation_and_suffixes():
@@ -43,18 +43,7 @@ def test_benford_sample_conforms_and_uniform_does_not():
     assert conformity(mad_u, 2) == "Nonconformity"
 
 
-def test_vendor_benford_gates_on_range_and_chance():
-    rng = np.random.default_rng(1)
-    rows = []
-    rows += [{"vendor": "FIXED FEE", "amount": 500.0 + rng.random()} for _ in range(80)]        # narrow
-    rows += [{"vendor": "NATURAL", "amount": float(10 ** rng.uniform(1, 5))} for _ in range(400)]
-    rows += [{"vendor": "INVENTED", "amount": float((rng.integers(1, 10) + rng.random()) * 10 ** rng.integers(2, 5))}
-             for _ in range(150)]
-    vb = vendor_benford(pd.DataFrame(rows), min_count=50).set_index("vendor")
-    assert vb.loc["FIXED FEE", "conformity"].startswith("Not applicable")
-    assert vb.loc["NATURAL", "conformity"] != "Nonconformity"
-    assert vb.loc["INVENTED", "conformity"] == "Nonconformity"
-
-
-def test_chance_limit_shrinks_with_sample_size():
-    assert chance_mad_limit(50) > chance_mad_limit(500) > chance_mad_limit(5000)
+def test_site_codes_are_one_vendor_and_institutions_are_recognised():
+    assert normalize_vendor("University of Chicago 03") == normalize_vendor("University of Chicago")
+    assert payee_type("MUNICIPAL EMPLOYEE PENSION FD") == "Institution"
+    assert payee_type("GREATER CHICAGO FOOD BANK") == payee_type("ACME PAVING") == "Vendor"

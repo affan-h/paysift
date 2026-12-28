@@ -36,17 +36,33 @@ def normalize_vendor(name: str | None) -> str | None:
     tokens = s.split()
     if tokens and tokens[0] == "THE" and len(tokens) > 1:
         tokens = tokens[1:]
-    while len(tokens) > 1 and tokens[-1] in LEGAL_SUFFIXES:
+    # drop legal suffixes and site codes: "UNIVERSITY OF CHICAGO 03" is one of several addresses on file
+    while len(tokens) > 1 and (tokens[-1] in LEGAL_SUFFIXES or re.fullmatch(r"0\d", tokens[-1])):
         tokens = tokens[:-1]
     return " ".join(tokens) or None
 
 
+# Pension funds, banks, insurers and other public bodies. Large round payments to them are routine
+# (pension contributions, debt service, tax transfers), so only the duplicate and name tests apply.
+# This is a keyword list, so it will miss some and catch a few ordinary companies.
+INSTITUTION = re.compile(
+    r"\b(PENSIONS?|ANNUITY|RETIREMENT|A AND B FUND|PAYROLL|TREASURER|TREASURERS|TREASURY|CREDIT UNION|FCU|"
+    r"(?<!FOOD )BANK|BANC|BOKF|COMPUTERSHARE|TRUST|BLUE CROSS|BLUE SHIELD|MET ?LIFE|"
+    r"STATE OF|CITY OF|COUNTY|DEPARTMENT OF|DEPT OF|BOARD OF EDUCATION|AUTHORITY|COMMISSION|"
+    r"(PARK|SCHOOL|WATER|FIRE|RECLAMATION) DISTRICT|INTERNAL REVENUE|SALES TAX)\b")
+
+
+def payee_type(vendor: str) -> str:
+    return "Institution" if INSTITUTION.search(vendor) else "Vendor"
+
+
 def add_vendor_keys(std: pd.DataFrame) -> pd.DataFrame:
-    """Add `vendor` (clean key) column. The raw name is kept in `vendor_raw`."""
+    """Add `vendor` (clean key) and `payee_type`. The raw name is kept in `vendor_raw`."""
     uniques = std["vendor_raw"].dropna().unique()
     lookup = {u: normalize_vendor(u) for u in uniques}
     std = std.copy()
     std["vendor"] = std["vendor_raw"].map(lookup).astype("string")
+    std["payee_type"] = std["vendor"].map({v: payee_type(v) for v in std["vendor"].dropna().unique()})
     return std
 
 

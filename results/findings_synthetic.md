@@ -1,21 +1,18 @@
-# Findings: Synthetic ledger with planted anomalies
+# Findings: Synthetic ledger with planted problems
 
-Source: scripts/validate.py (seed 42)
+Source: scripts/validate.py (seed 201)
 
-Generated data with known anomalies planted, used to measure each test's precision and recall. See results/validation.md.
+Made-up data with known problems planted in it, used to measure accuracy. See results/validation.md.
 
 ## Headline findings
 
-- Analysed 41,870 payments to 526 vendors worth $208.5M, 02 Jan 2024 to 31 Dec 2025.
-- 489 payments (1.17%) worth $9.1M are exceptions for review, across 152 vendors; 13 vendors are High priority.
-- Top of the review list: ORCHARD STAFFING GROUP (score 144.9, 5 tests: Duplicate invoice number (7); Exact duplicate (same vendor, amount and date) (7)).
-- Flagged dollars are concentrated: 10 vendors hold 47% of them, led by GRANITE ANALYTICS PARTNERS ($940.8K).
-- 30 payments repeat the same vendor, amount and date on a different payment document ($26.9K); most often for BEACON CATERING (7).
-- 59 payments reuse an invoice number already paid to the same vendor ($73.8K).
-- 36 clusters of possible split payments (114 payments) sit under the 10,000 approval limit but add up past it.
-- Benford first-two-digit test on 41,847 amounts: MAD 0.0007 (Close conformity). The biggest spike is amounts starting '11' (175 more than expected), led by 1,100.99 paid 24 times.
-- 12 groups of near-identical vendor names, e.g. "EVERGREEN SUPPLY" / "EVEGREEN SUPPLY".
-- 25 payments are dated on a weekend or US federal holiday.
+- 643 of 45,552 payments (1.41%) are on the review list. 90 of them were flagged by several tests, so start there.
+- For ordinary vendors that is $7.4M of $172.4M paid (4.3%). Pension funds, banks and public bodies are counted separately: $0.00 of $0.00.
+- 71 of 543 vendors are High priority. Start with STERLING BUILDERS, which triggered 7 of the 12 tests.
+- Ten vendors hold 45% of the flagged vendor money, led by EVERGREEN ROOFING ($798.7K).
+- 47 payments repeat the same vendor, amount and day as another payment, most often for LIBERTY LABORATORIES (2).
+- 77 groups of payments stay under the $10,000 approval limit but add up past it.
+- 11 groups of vendors have almost identical names, such as IRONWOOD INSURANCE BROKERS and IRONWOOD INSURANCE BROK.
 
 ## Data quality
 
@@ -26,50 +23,51 @@ Generated data with known anomalies planted, used to measure each test's precisi
 | Future-dated payments | pass | 0 | Payment dates after today usually mean a data entry or extract problem. |
 | Implausibly old dates | pass | 0 | Dates before 1990. |
 | Zero amounts | pass | 0 | Zero-value rows are often voids or placeholders; they are excluded from amount tests. |
-| Negative amounts (credits / reversals) | info | 40 | Kept and reported by the credits test. |
-| Exact duplicate rows in the file | pass | 0 | Rows identical in every original column. Could be a double posting or an extract issue. |
-| Vendor names differing only by case, spacing or punctuation | pass | 0 | Merged automatically by vendor name cleaning. |
+| Negative amounts (credits / reversals) | info | 89 | Kept and reported by the credits test. |
+| Exact duplicate rows in the file | warn | 2 | Rows identical in every original column. Could be a double posting or an extract issue. |
+| Vendor names differing only by case, spacing or punctuation | info | 1 | Merged automatically by vendor name cleaning. |
+| Amount repeated on every line of a payment | pass | 0 | 0% of multi-line payment IDs repeat one amount on every line. If high, the mapped amount may be a header total and summing it would double count. |
 
-## Exceptions by test
+## Flags by test
 
-| Test | Exceptions | Vendors | Amount |
-|---|---:|---:|---:|
-| Just below approval limit | 179 | 45 | $1.7M |
-| Possible split payment around approval limit | 114 | 31 | $615.3K |
-| Unusually large for this vendor | 82 | 45 | $5.4M |
-| Duplicate invoice number | 59 | 13 | $73.8K |
-| Large round-number amount | 31 | 21 | $890.0K |
-| Exact duplicate (same vendor, amount and date) | 30 | 8 | $26.9K |
-| Near duplicate (same vendor and amount within days) | 29 | 5 | $46.9K |
-| Paid on a weekend or public holiday | 25 | 14 | $23.1K |
-| Similar vendor name (possible duplicate vendor record) | 24 | 24 |  |
-| Credit with no matching payment | 20 | 20 | $51.9K |
-| New vendor with large first payment | 10 | 10 | $1.0M |
-| Vendor amounts do not follow Benford's Law | 4 | 4 |  |
+| Test | Type | Flags | Vendors | Amount |
+|---|---|---:|---:|---:|
+| Possible split payment around approval limit | main | 393 | 36 | $2.1M |
+| Unusually large for this vendor | main | 127 | 83 | $4.9M |
+| Duplicate invoice number | main | 98 | 80 | $325.0K |
+| Exact duplicate (same vendor, amount and date) | main | 47 | 43 | $224.1K |
+| Near duplicate (same vendor and amount within days) | main | 27 | 24 | $148.8K |
+| Same amount paid to a look-alike vendor record | main | 4 | 4 | $15.0K |
+| Large round-number amount | supporting | 441 | 40 | $5.4M |
+| Just below approval limit | supporting | 189 | 53 | $1.8M |
+| Paid on a weekend or public holiday | supporting | 144 | 30 | $460.9K |
+| Credit with no matching payment | supporting | 50 | 43 | $85.0K |
+| Similar vendor name (possible duplicate vendor record) | supporting | 22 | 22 |  |
+| New vendor with large first payment | supporting | 18 | 18 | $577.0K |
 
 ## Top 10 vendors to review
 
 | Rank | Vendor | Score | Priority | Main reasons | Flagged |
 |---:|---|---:|---|---|---:|
-| 1 | ORCHARD STAFFING GROUP | 144.9 | High | Duplicate invoice number (7); Exact duplicate (same vendor, amount and date) (7); Unusually large for this vendor (1) | $49.5K |
-| 2 | REDWOOD TOWING PARTNERS | 131.9 | High | Duplicate invoice number (3); Exact duplicate (same vendor, amount and date) (3); Unusually large for this vendor (2) | $67.1K |
-| 3 | HARBOR SECURITY | 128.2 | High | Duplicate invoice number (13); Near duplicate (same vendor and amount within days) (13); Just below approval limit (4) | $62.2K |
-| 4 | BEACON CATERING | 117.0 | High | Duplicate invoice number (7); Exact duplicate (same vendor, amount and date) (7); Similar vendor name (possible duplicate vendor record) (1) | $4.5K |
-| 5 | EVERGREEN SUPPLY | 113.8 | High | Duplicate invoice number (3); Exact duplicate (same vendor, amount and date) (3); Similar vendor name (possible duplicate vendor record) (1) | $24.4K |
-| 6 | PRAIRIE PLUMBING | 112.7 | High | Duplicate invoice number (2); Exact duplicate (same vendor, amount and date) (2); Unusually large for this vendor (1) | $25.6K |
-| 7 | SUMMIT LABORATORIES | 108.5 | High | Duplicate invoice number (1); Exact duplicate (same vendor, amount and date) (1); Unusually large for this vendor (2) | $104.9K |
-| 8 | NORTHSTAR CATERING GROUP | 104.8 | High | Duplicate invoice number (4); Exact duplicate (same vendor, amount and date) (4); Similar vendor name (possible duplicate vendor record) (1) | $6.3K |
-| 9 | BLUEWATER INSURANCE BROKERS GROUP | 97.6 | High | Duplicate invoice number (7); Near duplicate (same vendor and amount within days) (7); Paid on a weekend or public holiday (2) | $12.6K |
-| 10 | SUMMIT ELECTRIC | 95.9 | High | Duplicate invoice number (7); Near duplicate (same vendor and amount within days) (7); Paid on a weekend or public holiday (1) | $11.9K |
+| 1 | STERLING BUILDERS | 11 | High | Exact duplicate (same vendor, amount and date) (2); Duplicate invoice number (2); Possible split payment around approval limit (2) | $108.7K |
+| 2 | LAKESHORE ROOFING | 9 | High | Possible split payment around approval limit (80); Duplicate invoice number (2); Near duplicate (same vendor and amount within days) (2) | $642.2K |
+| 3 | REDWOOD INSURANCE BROKERS | 8 | High | Possible split payment around approval limit (5); Unusually large for this vendor (1); Large round-number amount (19) | $270.1K |
+| 4 | KEYSTONE LANDSCAPING | 8 | High | Possible split payment around approval limit (4); Exact duplicate (same vendor, amount and date) (1); Duplicate invoice number (1) | $62.8K |
+| 5 | RIVERSIDE LABORATORIES PARTNERS | 8 | High | Duplicate invoice number (3); Near duplicate (same vendor and amount within days) (2); Unusually large for this vendor (1) | $40.2K |
+| 6 | PATRIOT ROOFING | 7 | High | Possible split payment around approval limit (23); Duplicate invoice number (1); Near duplicate (same vendor and amount within days) (1) | $145.0K |
+| 7 | IRONWOOD INSURANCE BROKERS | 7 | High | Possible split payment around approval limit (7); Exact duplicate (same vendor, amount and date) (1); Unusually large for this vendor (1) | $100.0K |
+| 8 | QUANTUM LEGAL SERVICES | 7 | High | Exact duplicate (same vendor, amount and date) (1); Duplicate invoice number (1); Unusually large for this vendor (1) | $80.6K |
+| 9 | ORCHARD STAFFING | 7 | High | Possible split payment around approval limit (4); Exact duplicate (same vendor, amount and date) (1); Duplicate invoice number (1) | $21.3K |
+| 10 | REDWOOD LABORATORIES | 6 | High | Possible split payment around approval limit (56); Exact duplicate (same vendor, amount and date) (1); Duplicate invoice number (1) | $312.0K |
 
 ## Benford: most over-represented first two digits
 
 | Digits | Count | Excess vs Benford | z | Most common amounts |
 |---:|---:|---:|---:|---|
-| 11 | 1,756 | 175 | 4.46 | 1,100.99 (x24), 110.50 (x24), 11,560.99 (x24) |
-| 13 | 1,510 | 163 | 4.51 | 1,320.00 (x24), 1,370.00 (x24), 1,320.50 (x24) |
-| 26 | 795 | 109 | 4.18 | 2,630.99 (x24), 2,650.50 (x24), 2,640.00 (x24) |
-| 14 | 1,352 | 98 | 2.8 | 1,400.00 (x24), 140.00 (x24), 14,980.50 (x24) |
-| 21 | 912 | 67 | 2.29 | 2,180.99 (x24), 2,110.99 (x24), 2,170.50 (x24) |
+| 11 | 1,873 | 152 | 3.73 | 1,186.47 (x23), 11,000.00 (x23), 1,176.33 (x23) |
+| 80 | 355 | 109 | 6.96 | 8,000.00 (x72), 801.96 (x6), 80.11 (x3) |
+| 12 | 1,679 | 96 | 2.45 | 12,000.00 (x48), 1,219.14 (x13), 1,266.15 (x9) |
+| 74 | 332 | 67 | 4.07 | 7,441.04 (x23), 748.56 (x23), 749.81 (x12) |
+| 96 | 267 | 62 | 4.31 | 969.49 (x24), 965.88 (x23), 96.42 (x8) |
 
 All flags are exceptions for review, not findings of fraud or error.

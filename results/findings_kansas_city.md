@@ -6,16 +6,13 @@ Rows are distribution lines of a payment (one check can pay many vouchers and ac
 
 ## Headline findings
 
-- Analysed 101,799 payments to 5,996 vendors worth $2.09B, 03 Jan 2025 to 31 Dec 2025.
-- 17,487 payments (17.18%) worth $600.7M are exceptions for review, across 1,147 vendors; 37 vendors are High priority.
-- One source dominates: 11,461 of 17,683 row-level exceptions (65%) are 'Credit with no matching payment' for NORTHERN TRUST. Worth confirming these rows belong in scope before reviewing the rest.
-- Top of the review list: LIPPERT MECHANICAL SERVICE (score 143.0, 7 tests: Exact duplicate (same vendor, amount and date) (6); Near duplicate (same vendor and amount within days) (5)).
-- Flagged dollars are concentrated: 10 vendors hold 55% of them, led by BLUE CROSS BLUE SHIELD OF KC ($87.4M).
-- 476 payments repeat the same vendor, amount and date on a different payment document ($11.2M); most often for ST LOUIS COUNTY SHERIFFS OFFICE (31).
-- 211 clusters of possible split payments (1,151 payments) sit under the 10,000 approval limit but add up past it.
-- Benford first-two-digit test on 98,232 amounts: MAD 0.0013 (Acceptable conformity). The biggest spike is amounts starting '47' (1,005 more than expected), led by 47.00 paid 1,190 times.
-- 22 groups of near-identical vendor names, e.g. "ECONOMIC DEVELOPMENT" / "ECONOMIC DEVELOPMT".
-- 479 payments are dated on a weekend or US federal holiday.
+- 670 of 30,173 payments (2.22%) are on the review list. 37 of them were flagged by several tests, so start there.
+- For ordinary vendors that is $41.1M of $1.36B paid (3.0%). Pension funds, banks and public bodies are counted separately: $121.5K of $727.5M.
+- 25 of 5,996 vendors are High priority. Start with ECONOMIC DEVELOPMENT, which triggered 4 of the 12 tests.
+- Ten vendors hold 60% of the flagged vendor money, led by SP PLUS ($10.5M).
+- 301 payments repeat the same vendor, amount and day as another payment, most often for KANSAS CITY MUNICIPAL COURT (13).
+- 22 groups of payments stay under the $10,000 approval limit but add up past it.
+- 22 groups of vendors have almost identical names, such as ECONOMIC DEVELOPMENT and ECONOMIC DEVELOPMT.
 
 ## Data quality
 
@@ -29,47 +26,46 @@ Rows are distribution lines of a payment (one check can pay many vouchers and ac
 | Negative amounts (credits / reversals) | info | 15,115 | Kept and reported by the credits test. |
 | Exact duplicate rows in the file | warn | 9 | Rows identical in every original column. Could be a double posting or an extract issue. |
 | Vendor names differing only by case, spacing or punctuation | info | 28 | Merged automatically by vendor name cleaning. |
-| Amount repeated on every line of a payment | pass | 606 | 5% of multi-line payment IDs repeat one amount on every line. If high, the mapped amount may be a header total and summing it would double count. |
+| Amount repeated on every line of a payment | pass | 608 | 5% of multi-line payment IDs repeat one amount on every line. If high, the mapped amount may be a header total and summing it would double count. |
 
-## Exceptions by test
+## Flags by test
 
-| Test | Exceptions | Vendors | Amount |
-|---|---:|---:|---:|
-| Credit with no matching payment | 13,105 | 24 | $117.9M |
-| Possible split payment around approval limit | 1,151 | 142 | $5.2M |
-| Large round-number amount | 1,064 | 492 | $288.1M |
-| Unusually large for this vendor | 747 | 171 | $153.0M |
-| Paid on a weekend or public holiday | 479 | 117 | $5.8M |
-| Exact duplicate (same vendor, amount and date) | 476 | 193 | $11.2M |
-| Just below approval limit | 253 | 67 | $2.5M |
-| Near duplicate (same vendor and amount within days) | 222 | 126 | $3.1M |
-| New vendor with large first payment | 186 | 186 | $79.6M |
-| Similar vendor name (possible duplicate vendor record) | 47 | 47 |  |
-| Vendor amounts do not follow Benford's Law | 36 | 36 |  |
+| Test | Type | Flags | Vendors | Amount |
+|---|---|---:|---:|---:|
+| Exact duplicate (same vendor, amount and date) | main | 301 | 154 | $252.7K |
+| Unusually large for this vendor | main | 205 | 94 | $36.4M |
+| Near duplicate (same vendor and amount within days) | main | 89 | 79 | $3.7M |
+| Possible split payment around approval limit | main | 85 | 20 | $498.5K |
+| Same amount paid to a look-alike vendor record | main | 1 | 1 | $420.5K |
+| Large round-number amount | supporting | 595 | 404 | $73.1M |
+| New vendor with large first payment | supporting | 77 | 77 | $70.9M |
+| Just below approval limit | supporting | 75 | 25 | $732.3K |
+| Similar vendor name (possible duplicate vendor record) | supporting | 47 | 47 |  |
+| Credit with no matching payment | supporting | 38 | 16 | $182.8K |
 
 ## Top 10 vendors to review
 
 | Rank | Vendor | Score | Priority | Main reasons | Flagged |
 |---:|---|---:|---|---|---:|
-| 1 | LIPPERT MECHANICAL SERVICE | 143.0 | High | Exact duplicate (same vendor, amount and date) (6); Near duplicate (same vendor and amount within days) (5); Unusually large for this vendor (1) | $527.0K |
-| 2 | DH PACE DBA OVERHEAD DOOR KC | 132.6 | High | Possible split payment around approval limit (6); Exact duplicate (same vendor, amount and date) (2); Just below approval limit (4) | $75.2K |
-| 3 | BRENNTAG MID SOUTH | 124.1 | High | Possible split payment around approval limit (19); Unusually large for this vendor (22); Near duplicate (same vendor and amount within days) (3) | $1.1M |
-| 4 | CONVERGEONE | 123.5 | High | Exact duplicate (same vendor, amount and date) (24); Near duplicate (same vendor and amount within days) (5); Just below approval limit (4) | $139.8K |
-| 5 | GALLS PARENT HOLDINGS | 122.7 | High | Exact duplicate (same vendor, amount and date) (8); Possible split payment around approval limit (3); Unusually large for this vendor (7) | $61.4K |
-| 6 | TRUMAN MEDICAL CENTER | 122.1 | High | Unusually large for this vendor (13); Exact duplicate (same vendor, amount and date) (1); Near duplicate (same vendor and amount within days) (1) | $28.6M |
-| 7 | CONRAD FIRE EQUIPMENT | 114.8 | High | Possible split payment around approval limit (17); Unusually large for this vendor (8); Near duplicate (same vendor and amount within days) (1) | $7.4M |
-| 8 | SCOTWOOD INDUSTRIES | 111.2 | High | Possible split payment around approval limit (361); Near duplicate (same vendor and amount within days) (13); Unusually large for this vendor (3) | $1.1M |
-| 9 | SIDDONS MARTIN EMERGENCY GROUP | 110.8 | High | Possible split payment around approval limit (11); Unusually large for this vendor (4); Near duplicate (same vendor and amount within days) (2) | $410.4K |
-| 10 | MARK ONE ELECTRIC | 110.5 | High | Unusually large for this vendor (8); Near duplicate (same vendor and amount within days) (2); Just below approval limit (3) | $4.9M |
+| 1 | ECONOMIC DEVELOPMENT | 6 | High | Same amount paid to a look-alike vendor record (1); Near duplicate (same vendor and amount within days) (1); Large round-number amount (3) | $841.0K |
+| 2 | A AND S MECHANICAL HVAC | 6 | High | Unusually large for this vendor (3); Near duplicate (same vendor and amount within days) (1); Large round-number amount (3) | $126.3K |
+| 3 | ADHOC GROUP AGAINST CRIME | 5 | High | Near duplicate (same vendor and amount within days) (1); Unusually large for this vendor (1); Just below approval limit (5) | $2.1M |
+| 4 | ALL CITY MANAGEMENT | 5 | High | Possible split payment around approval limit (4); Unusually large for this vendor (3); Just below approval limit (3) | $1.6M |
+| 5 | BIKE SHARE KC | 5 | High | Unusually large for this vendor (3); Near duplicate (same vendor and amount within days) (1); Large round-number amount (1) | $275.3K |
+| 6 | OPEN DOORS FOUNDATION | 5 | High | Unusually large for this vendor (2); Near duplicate (same vendor and amount within days) (1); Large round-number amount (2) | $129.8K |
+| 7 | EVENERGY | 5 | High | Unusually large for this vendor (2); Exact duplicate (same vendor, amount and date) (1); Large round-number amount (2) | $127.2K |
+| 8 | FELDMAN 30TH STREET | 5 | High | Possible split payment around approval limit (3); Exact duplicate (same vendor, amount and date) (1); Large round-number amount (2) | $24.1K |
+| 9 | MIDSTATES VALUATION | 5 | High | Possible split payment around approval limit (2); Exact duplicate (same vendor, amount and date) (1); Large round-number amount (2) | $12.0K |
+| 10 | PERMIT SERVICE | 5 | High | Exact duplicate (same vendor, amount and date) (6); Unusually large for this vendor (1); Similar vendor name (possible duplicate vendor record) (1) | $2.2K |
 
 ## Benford: most over-represented first two digits
 
 | Digits | Count | Excess vs Benford | z | Most common amounts |
 |---:|---:|---:|---:|---|
-| 47 | 1,903 | 1,005 | 33.67 | 47.00 (x1190), 475.00 (x26), 4,746.00 (x11) |
-| 50 | 1,444 | 599 | 20.69 | 50.00 (x363), 5,000.00 (x175), 500.00 (x172) |
-| 16 | 3,150 | 564 | 11.22 | 160.00 (x495), 165.00 (x276), 1,600.00 (x120) |
-| 30 | 1,938 | 539 | 14.51 | 30.00 (x306), 300.00 (x142), 3,000.00 (x79) |
-| 60 | 1,096 | 391 | 14.75 | 60.00 (x374), 600.00 (x58), 6,000.00 (x38) |
+| 50 | 627 | 375 | 23.71 | 50.00 (x237), 500.00 (x90), 5,000.00 (x82) |
+| 10 | 1,542 | 330 | 9.67 | 100.00 (x210), 1,000.00 (x99), 10,000.00 (x87) |
+| 15 | 1,016 | 195 | 6.9 | 150.00 (x150), 15.00 (x56), 1,500.00 (x56) |
+| 25 | 664 | 165 | 7.44 | 25.00 (x95), 2,500.00 (x83), 250.00 (x47) |
+| 30 | 569 | 152 | 7.48 | 30.00 (x73), 300.00 (x60), 3,000.00 (x42) |
 
 All flags are exceptions for review, not findings of fraud or error.
