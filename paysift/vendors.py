@@ -52,7 +52,18 @@ INSTITUTION = re.compile(
     r"(PARK|SCHOOL|WATER|FIRE|RECLAMATION) DISTRICT|INTERNAL REVENUE|SALES TAX)\b")
 
 
+# Catch-all names that stand for many different payees. Comparing "this vendor's" payments is
+# meaningless for them: two $50 payments to MISCELLANEOUS VENDOR usually went to two people.
+PLACEHOLDER = re.compile(
+    r"\bMISC(ELLANEOUS)? (VENDOR|PAYEE|SUPPLIER)S?\b|\bONE TIME (PAY )?(VENDOR|PAYEE|SUPPLIER)\b|"
+    r"\b(VENDOR|SUPPLIER|PAYEE|NAME) (REDACTED|WITHHELD)\b|^(REDACTED|UNDISCLOSED|CONFIDENTIAL|WITHHELD|VARIOUS)$|"
+    r"^(MISCELLANEOUS|MULTIPLE|VARIOUS|UNKNOWN)( (VENDOR|PAYEE|SUPPLIER)S?)?$|^SOCIAL SERVICES? (PROVIDER|CLIENT)S?$|"
+    r"\bZERO INVOICE\b")
+
+
 def payee_type(vendor: str) -> str:
+    if PLACEHOLDER.search(vendor):
+        return "Placeholder"
     return "Institution" if INSTITUTION.search(vendor) else "Vendor"
 
 

@@ -19,6 +19,7 @@ OPTIONAL_FIELDS = (
     "reference",
     "payment_method",
     "description",
+    "status",
 )
 STANDARD_FIELDS = REQUIRED_FIELDS + OPTIONAL_FIELDS
 
@@ -33,6 +34,7 @@ FIELD_DESCRIPTIONS = {
     "reference": "PO or other reference",
     "payment_method": "ACH, check, wire, card...",
     "description": "Expense account or free-text description",
+    "status": "Paid, cleared, void, cancelled...",
 }
 
 
@@ -61,7 +63,11 @@ class AnalysisConfig(BaseModel):
         ),
     )
     materiality: float = Field(
-        1_000, description="Ignore near-duplicates and outliers below this amount."
+        1_000, description="Ignore look-alike vendor payments and outliers below this amount."
+    )
+    near_duplicate_min: float = Field(250, description="Ignore near-duplicates below this amount.")
+    invoice_amount_tolerance: float = Field(
+        0.05, description="A repeated invoice number counts only if the two amounts are within this share of each other."
     )
     near_duplicate_days: int = Field(30, description="Window for same vendor + same amount.")
     split_window_days: int = Field(5, description="Window for split-payment grouping (days after the first part).")

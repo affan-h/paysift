@@ -2,6 +2,8 @@
   "config": {
     "approval_threshold": 10000.0,
     "materiality": 1000.0,
+    "near_duplicate_min": 250.0,
+    "invoice_amount_tolerance": 0.05,
     "near_duplicate_days": 30,
     "split_window_days": 5,
     "split_min_fraction": 0.25,
@@ -70,9 +72,9 @@
   "benford_conformity": "Nonconformity",
   "benford_n": 190117,
   "timings": {
-    "map_and_quality": 25.98,
-    "name_matching": 31.56,
-    "tests_and_ranking": 56.08,
-    "total": 117.18
+    "map_and_quality": 21.89,
+    "name_matching": 32.06,
+    "tests_and_ranking": 56.81,
+    "total": 114.26
   }
 }

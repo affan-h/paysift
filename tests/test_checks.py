@@ -43,6 +43,25 @@ def test_duplicate_invoice_matches_rekeyed_numbers(run):
     assert out["row_id"].tolist() == [2]
 
 
+@pytest.mark.parametrize("first, second, amount, flagged", [
+    ("437611", "437611-REP", 100.0, True),     # letters added to a number that was already paid
+    ("437611-REP", "437611", 100.0, True),
+    ("2025JAN", "2025FEB", 100.0, False),      # two different bills
+    ("437611", "437611", 60.0, False),         # part-payments: the amounts are far apart
+    ("437611", "437611", 98.0, True),          # nearly the same amount
+])
+def test_duplicate_invoice_suffixes_and_amounts(run, first, second, amount, flagged):
+    rows = [{"vendor": "A", "amount": 100.0, "date": "2025-01-02", "invoice_number": first},
+            {"vendor": "A", "amount": amount, "date": "2025-01-20", "invoice_number": second}]
+    assert run(duplicate_invoice, rows, CFG)["row_id"].tolist() == ([2] if flagged else [])
+
+
+def test_near_duplicate_covers_small_payments(run):
+    rows = [{"vendor": v, "amount": a, "date": d} for v, a in [("A", 740.0), ("B", 40.0)]
+            for d in ("2025-01-02", "2025-01-09")]
+    assert run(duplicate_near, rows, CFG)["vendor"].tolist() == ["A"]
+
+
 def test_near_duplicate_ignores_recurring_amounts(run):
     rows = [
         {"vendor": "A", "amount": 2500.0, "date": "2025-01-02"},

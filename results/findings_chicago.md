@@ -6,9 +6,9 @@ Payment-level rows only (older years are rolled up per vendor and contract). The
 
 ## Headline findings
 
-- 5,172 of 190,647 payments (2.71%) are on the review list. 381 of them were flagged by several tests, so start there.
-- For ordinary vendors that is $456.9M of $11.44B paid (4.0%). Pension funds, banks and public bodies are counted separately: $933.8M of $9.00B.
-- 293 of 25,809 vendors are High priority. Start with CENTER FOR CHANGING LIVES, which triggered 5 of the 12 tests.
+- 5,505 of 190,647 payments (2.89%) are on the review list. 400 of them were flagged by several tests, so start there.
+- For ordinary vendors that is $457.1M of $11.44B paid (4.0%). Pension funds, banks and public bodies are counted separately: $933.9M of $9.00B.
+- 315 of 25,809 vendors are High priority. Start with CENTER FOR CHANGING LIVES, which triggered 5 of the 12 tests.
 - Ten vendors hold 53% of the flagged vendor money, led by GENUINE PARTS ($68.1M).
 - 1,893 payments repeat the same vendor, amount and day as another payment, most often for AT AND T (89).
 - 231 groups of payments stay under the $10,000 approval limit but add up past it.
@@ -26,6 +26,7 @@ Payment-level rows only (older years are rolled up per vendor and contract). The
 | Zero amounts | info | 12 | Zero-value rows are often voids or placeholders; they are excluded from amount tests. |
 | Negative amounts (credits / reversals) | info | 424 | Kept and reported by the credits test. |
 | Exact duplicate rows in the file | warn | 2,520 | Rows identical in every original column. Could be a double posting or an extract issue. |
+| Payments under a catch-all vendor name | info | 4 | Names like 'Miscellaneous Vendor' stand for many different payees, so these rows are not tested. Ask for the real payee names. |
 | Vendor names differing only by case, spacing or punctuation | info | 709 | Merged automatically by vendor name cleaning. |
 | Amount repeated on every line of a payment | pass | 7,994 | 40% of multi-line payment IDs repeat one amount on every line. If high, the mapped amount may be a header total and summing it would double count. |
 | Incomplete periods (low monthly volume) | warn | 151,409 | Months with under half the usual volume: 2022-01, 2022-05, 2022-06, 2022-07, 2022-08, 2022-09 .... Best-covered period is 2025-01-01 to 2026-11-30. |
@@ -35,9 +36,9 @@ Payment-level rows only (older years are rolled up per vendor and contract). The
 | Test | Type | Flags | Vendors | Amount |
 |---|---|---:|---:|---:|
 | Exact duplicate (same vendor, amount and date) | main | 1,893 | 571 | $963.7M |
+| Near duplicate (same vendor and amount within days) | main | 1,381 | 697 | $56.0M |
 | Possible split payment around approval limit | main | 1,289 | 121 | $6.9M |
 | Unusually large for this vendor | main | 1,122 | 349 | $374.7M |
-| Near duplicate (same vendor and amount within days) | main | 1,029 | 535 | $55.8M |
 | Same amount paid to a look-alike vendor record | main | 43 | 11 | $1.3M |
 | Large round-number amount | supporting | 3,826 | 1,865 | $998.5M |
 | Credit with no matching payment | supporting | 390 | 133 | $1.2M |
@@ -53,11 +54,11 @@ Payment-level rows only (older years are rolled up per vendor and contract). The
 | 2 | SOUTH SHORE CHAMBER COMMUNITY DEVELOPMENT | 7 | High | Unusually large for this vendor (5); Exact duplicate (same vendor, amount and date) (2); Near duplicate (same vendor and amount within days) (1) | $2.1M |
 | 3 | TOGETHER CHICAGO | 7 | High | Unusually large for this vendor (16); Exact duplicate (same vendor, amount and date) (15); Near duplicate (same vendor and amount within days) (4) | $769.5K |
 | 4 | COMMUNITY BUILDERS | 7 | High | Exact duplicate (same vendor, amount and date) (1); Near duplicate (same vendor and amount within days) (1); Unusually large for this vendor (1) | $706.1K |
-| 5 | CIRC ESTEEM | 7 | High | Exact duplicate (same vendor, amount and date) (5); Near duplicate (same vendor and amount within days) (2); Unusually large for this vendor (2) | $561.9K |
-| 6 | METROPOLITAN FAMILY SERVICES | 7 | High | Exact duplicate (same vendor, amount and date) (81); Near duplicate (same vendor and amount within days) (13); Same amount paid to a look-alike vendor record (2) | $225.4K |
+| 5 | CIRC ESTEEM | 7 | High | Near duplicate (same vendor and amount within days) (7); Exact duplicate (same vendor, amount and date) (5); Unusually large for this vendor (2) | $562.4K |
+| 6 | METROPOLITAN FAMILY SERVICES | 7 | High | Exact duplicate (same vendor, amount and date) (81); Near duplicate (same vendor and amount within days) (17); Same amount paid to a look-alike vendor record (2) | $226.8K |
 | 7 | UNION LEAGUE BOYS AND GIRLS CLUBS | 7 | High | Exact duplicate (same vendor, amount and date) (8); Near duplicate (same vendor and amount within days) (2); Unusually large for this vendor (1) | $104.6K |
-| 8 | HANA CENTER | 7 | High | Exact duplicate (same vendor, amount and date) (5); Unusually large for this vendor (2); Near duplicate (same vendor and amount within days) (1) | $101.2K |
-| 9 | FAR SOUTH COMMUNITY DEVELOPMENT | 7 | High | Exact duplicate (same vendor, amount and date) (5); Near duplicate (same vendor and amount within days) (4); Unusually large for this vendor (2) | $66.0K |
+| 8 | FAR SOUTH COMMUNITY DEVELOPMENT | 7 | High | Exact duplicate (same vendor, amount and date) (5); Near duplicate (same vendor and amount within days) (4); Unusually large for this vendor (2) | $66.0K |
+| 9 | AMERICAN IMMUNIZATION REGISTRY ASSOCIATION | 7 | High | Exact duplicate (same vendor, amount and date) (1); Near duplicate (same vendor and amount within days) (1); Unusually large for this vendor (1) | $52.0K |
 | 10 | LOEVY AND LOEVY ATTORNEYS AT LAW | 6 | High | Possible split payment around approval limit (16); Near duplicate (same vendor and amount within days) (3); Large round-number amount (76) | $20.4M |
 
 ## Benford: most over-represented first two digits

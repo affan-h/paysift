@@ -59,7 +59,7 @@ TEST_RATIONALE = {
     "duplicate_exact": "The most common way money is paid twice. The first payment in each group is treated as the "
                        "original. Standing prices (an amount paid on several different days) are ignored.",
     "duplicate_invoice": "One invoice should be paid once. Numbers are cleaned first, so 'INV-0042' and '42' match. "
-                         "Instalments on one invoice are a normal reason for this flag.",
+                         "Equal instalments on one invoice are a normal reason for this flag.",
     "duplicate_near": "An invoice that looks unpaid is often sent, and paid, again a few days later. "
                       "Standing prices are ignored.",
     "duplicate_lookalike": "If a vendor is on file twice under slightly different names, the same bill can be paid "
@@ -120,33 +120,36 @@ def duplicate_exact(con, cfg: AnalysisConfig) -> pd.DataFrame:
     """, "duplicate_exact")
 
 
-# 2. DUPLICATE INVOICE. The same invoice number on two payments to one vendor.
-# Numbers are cleaned first, so 'INV-0042' and '42' count as the same invoice.
+# 2. DUPLICATE INVOICE. The same invoice number on two payments to one vendor, for nearly the same amount.
+# Numbers are cleaned first, so 'INV-0042' and '42' count as the same invoice. Letters added to a number
+# are ignored if the plain number was paid too: '437611-REP' = '437611', but '2025JAN' is not '2025FEB'.
+# Very different amounts are ignored: they are usually part-payments, or an account number used as an invoice number.
 # Why: retyping an invoice number slightly differently gets past most system checks.
 def duplicate_invoice(con, cfg: AnalysisConfig) -> pd.DataFrame:
     if "invoice_number" not in con.execute("SELECT * FROM lines LIMIT 0").df():
         return _empty()
-    return _sql(con, r"""
+    return _sql(con, rf"""
         WITH cleaned AS (
             SELECT vendor, payment_row, date, invoice_number, amount,
                    regexp_replace(                                         -- 'ABC01234' -> 'ABC1234'
                        regexp_replace(                                     -- 'INV42'    -> '42'
                            regexp_replace(upper(invoice_number), '[^A-Z0-9]', '', 'g'),
-                       '^INV', ''), '(^|[A-Z])0+([0-9])', '\1\2', 'g') AS inv_key
+                       '^INV', ''), '(^|[A-Z])0+([0-9])', '\1\2', 'g') AS number
             FROM lines WHERE invoice_number IS NOT NULL
-        ), per_payment AS (                                                -- one row per invoice per payment
-            SELECT vendor, inv_key, payment_row AS row_id, MIN(date) AS date, SUM(amount) AS amount,
-                   MIN(invoice_number) AS invoice_number
-            FROM cleaned WHERE inv_key <> '' GROUP BY vendor, inv_key, payment_row HAVING SUM(amount) > 0
-        ), numbered AS (
-            SELECT *, ROW_NUMBER() OVER w AS nth, FIRST(row_id) OVER w AS first_row,
-                   FIRST(invoice_number) OVER w AS first_inv
-            FROM per_payment WINDOW w AS (PARTITION BY vendor, inv_key ORDER BY date, row_id)
+        ), paid AS (                                                       -- one row per invoice per payment
+            SELECT vendor, number, regexp_replace(number, '([0-9]{{4,}})[A-Z]{{2,}}$', '\1') AS plain,
+                   payment_row AS row_id, MIN(date) AS date, SUM(amount) AS amount, MIN(invoice_number) AS invoice_number
+            FROM cleaned WHERE number <> '' GROUP BY vendor, number, payment_row HAVING SUM(amount) > 0
         )
-        SELECT vendor, row_id, date, amount, 'INV-' || first_row AS group_key,
-               'Invoice "' || invoice_number || '" matches invoice "' || first_inv
-                 || '", already paid in row ' || first_row AS detail
-        FROM numbered WHERE nth > 1
+        SELECT b.vendor, b.row_id, b.date, b.amount, 'INV-' || MIN(a.row_id) AS group_key,
+               'Invoice "' || b.invoice_number || '" matches invoice "' || arg_min(a.invoice_number, a.row_id)
+                 || '", already paid in row ' || MIN(a.row_id) AS detail
+        FROM paid a JOIN paid b
+          ON a.vendor = b.vendor AND a.plain = b.plain AND a.row_id <> b.row_id
+         AND (a.number = b.number OR a.number = a.plain OR b.number = b.plain)
+         AND (a.date < b.date OR (a.date = b.date AND a.row_id < b.row_id))
+         AND abs(a.amount - b.amount) <= {cfg.invoice_amount_tolerance} * b.amount
+        GROUP BY b.vendor, b.number, b.row_id, b.date, b.amount, b.invoice_number
     """, "duplicate_invoice")
 
 
@@ -156,7 +159,7 @@ def duplicate_near(con, cfg: AnalysisConfig) -> pd.DataFrame:
     return _sql(con, f"""
         WITH {STANDING_PRICES.format(days=cfg.standing_price_days)},
         candidates AS (
-            SELECT p.* FROM pay p ANTI JOIN standing s USING (vendor, amount) WHERE amount >= {cfg.materiality}
+            SELECT p.* FROM pay p ANTI JOIN standing s USING (vendor, amount) WHERE amount >= {cfg.near_duplicate_min}
         )
         SELECT b.vendor, b.row_id, b.date, b.amount, 'NEAR-' || MIN(a.row_id) AS group_key,
                'Same amount paid to this vendor ' || date_diff('day', MAX(a.date), b.date)

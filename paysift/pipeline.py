@@ -13,7 +13,14 @@ from paysift.checks import run_tests
 from paysift.config import SEVERAL_SIGNALS, AnalysisConfig
 from paysift.mapping import standardize
 from paysift.payments import combine_lines
-from paysift.quality import CoverageWindow, dq_frame, find_coverage_window, monthly_counts, run_quality_checks
+from paysift.quality import (
+    CoverageWindow,
+    dq_frame,
+    find_coverage_window,
+    is_cancelled,
+    monthly_counts,
+    run_quality_checks,
+)
 from paysift.scoring import review_list, score_vendors
 from paysift.vendors import add_vendor_keys, find_name_variants
 
@@ -52,6 +59,8 @@ class AnalysisResult:
             "vendors": int(p["vendor"].nunique()),
             "total_paid": round(float(p["amount"].sum()), 2),
             "institution_paid": round(float(p.loc[p["payee_type"] == "Institution", "amount"].sum()), 2),
+            "placeholder_payments": int((p["payee_type"] == "Placeholder").sum()),
+            "placeholder_paid": round(float(p.loc[p["payee_type"] == "Placeholder", "amount"].sum()), 2),
             "start": p["date"].min(),
             "end": p["date"].max(),
             "payments_flagged": len(flagged),
@@ -82,6 +91,8 @@ def run_analysis(
     t["map_and_quality"] = time.perf_counter() - t0
 
     usable = std.dropna(subset=["vendor", "amount", "date"])
+    if "status" in usable:
+        usable = usable[~is_cancelled(usable["status"])]
     window = find_coverage_window(usable)
     applied = bool(restrict_to_coverage and window is not None and window.excluded_rows > 0)
     analysed = usable[usable["date"].between(window.start, window.end)] if applied else usable
@@ -94,12 +105,14 @@ def run_analysis(
     monthly["analysed"] = (monthly["month"] >= window.start) & (monthly["month"] <= window.end) \
         if applied else True
 
+    # catch-all names stay in the totals but are not tested (see vendors.PLACEHOLDER)
+    testable = payments[payments["payee_type"] != "Placeholder"]
     t1 = time.perf_counter()
-    variants = find_name_variants(payments, cfg.name_similarity)
+    variants = find_name_variants(testable, cfg.name_similarity)
     t["name_matching"] = time.perf_counter() - t1
 
     t2 = time.perf_counter()
-    exceptions = run_tests(payments, lines, variants, cfg)
+    exceptions = run_tests(testable, lines[lines["payee_type"] != "Placeholder"], variants, cfg)
     ranking, breakdown = score_vendors(exceptions, payments)
     t["tests_and_ranking"] = time.perf_counter() - t2
 

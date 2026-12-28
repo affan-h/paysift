@@ -62,7 +62,7 @@ DATASETS = {
         file="synthetic_payments.csv",
         mapping={"payment_id": "payment_id", "vendor": "vendor_name", "date": "payment_date",
                  "amount": "amount", "invoice_number": "invoice_number", "department": "department"},
-        source="scripts/validate.py (seed 201)",
+        source="scripts/validate.py (seed 301)",
         notes="Made-up data with known problems planted in it, used to measure accuracy. "
               "See results/validation.md.",
     ),

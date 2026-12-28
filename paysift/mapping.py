@@ -63,6 +63,7 @@ SYNONYMS: dict[str, list[str]] = {
         "description", "account description", "account descr", "expense", "memo",
         "purpose", "object", "expense account", "commodity description", "category",
     ],
+    "status": ["status", "payment status", "check status", "invoice status", "paid void"],
 }
 
 DATE_FORMATS = [
@@ -238,7 +239,8 @@ def standardize(df: pd.DataFrame, mapping: dict[str, str]) -> tuple[pd.DataFrame
     out["amount"] = parse_amount(df[mapping["amount"]])
     dp = parse_dates(df[mapping["date"]])
     out["date"] = dp.values
-    for f in ("payment_id", "invoice_number", "department", "contract", "reference", "payment_method", "description"):
+    for f in ("payment_id", "invoice_number", "department", "contract", "reference", "payment_method", "description",
+              "status"):
         if f in mapping and mapping[f]:
             out[f] = df[mapping[f]].astype("string").str.strip().replace("", pd.NA)
     report = ParseReport(

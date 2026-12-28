@@ -10,9 +10,10 @@ Auditors can't check every payment. PaySift runs 12 standard audit tests on a pa
 
 ## Key results
 
-- **Real data:** PaySift cut 190,647 City of Chicago payments ($20.44B) to a review list of 5,172 (2.71%). Of these, 381 were flagged by several tests, so a reviewer starts there. For ordinary vendors the full list is $456.9M of $11.44B.
-- **Accuracy, measured honestly:** on 10 made-up ledgers with 3,370 planted problems, 92% of the payments flagged by several tests were real planted problems. So were 34% of the review list as a whole, against 0.8% for picking at random. It found 69% of the planted duplicates, splits and unusually large payments. These ledgers were not used to choose the rules.
-- **Fewer false alarms:** the split-payment rules cut false alarms from 49,882 to 2,249. The trade-off is that they find 50% of planted splits instead of 91%.
+- **Real data:** PaySift cut 190,647 City of Chicago payments ($20.44B) to a review list of 5,505 (2.89%). Of these, 400 were flagged by several tests, so a reviewer starts there. For ordinary vendors the full list is $457.1M of $11.44B.
+- **Accuracy on made-up data:** on 10 made-up ledgers with 3,353 planted problems, 80% of the payments flagged by several tests were planted problems (49% to 93% depending on the ledger). So were 30% of the review list as a whole, against 0.7% for picking at random. It found 71% of the planted duplicates, splits and unusually large payments. These ledgers were not used to choose the rules.
+- **Checked against real duplicates:** two cities record the credits they got back for duplicate payments. PaySift found 14 of the 40 confirmed duplicates where both payments are in the file (35%). It mostly misses invoices paid again under a different invoice number. [Details](results/real_duplicates.md)
+- **Fewer false alarms:** the split-payment rules cut false alarms from 48,651 to 2,739. The trade-off is that they find 53% of planted splits instead of 89%.
 - **A data error caught:** Kansas City's documentation swaps two amount columns. Using the wrong one would overstate spending 17 times.
 
 A flag is a reason to look, never a finding of fraud.
@@ -22,7 +23,7 @@ A flag is a reason to look, never a finding of fraud.
 ```
 payments file (CSV / Excel)
    1. Match columns      find the vendor, amount and date columns; the user confirms them
-   2. Check quality      find unusable rows, repeated totals and incomplete months
+   2. Check quality      find unusable rows, repeated totals, incomplete months; leave out cancelled payments
    3. Clean names        "ACME Inc." and "Acme, Inc" become one vendor
    4. Add up lines       one check can cover several lines; the tests need whole payments
    5. Run 12 tests       11 are SQL queries, one function each (paysift/checks.py)
@@ -34,7 +35,7 @@ payments file (CSV / Excel)
 
 **Ideas taken from real audit tools.** Several rules follow published audit guidance, with links in the [methodology](docs/methodology.md#what-i-took-from-real-audit-tools).
 
-**Why points and not machine learning?** An auditor has to explain why a vendor is on the list, and there are no labelled examples of real errors to learn from.
+**Why points and not machine learning?** An auditor has to explain why a vendor is on the list, and I found only a few dozen confirmed real errors, too few to learn from.
 
 ![Why one vendor was flagged](docs/images/vendor.png)
 
@@ -53,13 +54,14 @@ streamlit run streamlit_app.py     # web app, with demo data included
 pytest                             # tests
 ```
 
-To reproduce the results from the saved data, run `validate.py`, `run_real.py` and `kc_amount_columns.py` in `scripts/`. `fetch_data.py` downloads newer data, which gives different numbers.
+To reproduce the results from the saved data, run `validate.py`, `run_real.py` and `kc_amount_columns.py` in `scripts/`. `check_real_duplicates.py` downloads its two files first. `fetch_data.py` downloads newer data, which gives different numbers.
 
 ## Limitations
 
 - Most payments flagged by only one test are false alarms, and some problems are missed. The list says where to look first.
-- Accuracy is measured on made-up data only. Real payments have no answer key.
+- The check on real duplicates is small, and it only covers duplicates that a city noticed. How many flags on real data are false alarms is unknown.
+- Catch-all vendor names such as "Miscellaneous Vendor" are not tested, because they stand for many different payees. The app shows how many payments that leaves out.
 - The $10,000 approval limit is an assumption, because the cities don't publish theirs. You can change it in the app.
 - The city data has no invoice numbers, bank details or approver names, which rules out some stronger tests.
 
-Data comes from the City of Chicago and Kansas City, MO open data portals.
+Data comes from the City of Chicago and Kansas City, MO open data portals. The check on real duplicates uses data from Corona, CA and Camas, WA.

@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from paysift.benford import benford_table, conformity, expected, leading_digits
 from paysift.vendors import find_name_variants, normalize_vendor, payee_type
@@ -47,3 +48,12 @@ def test_site_codes_are_one_vendor_and_institutions_are_recognised():
     assert normalize_vendor("University of Chicago 03") == normalize_vendor("University of Chicago")
     assert payee_type("MUNICIPAL EMPLOYEE PENSION FD") == "Institution"
     assert payee_type("GREATER CHICAGO FOOD BANK") == payee_type("ACME PAVING") == "Vendor"
+
+
+@pytest.mark.parametrize("name, kind", [
+    ("Miscellaneous Vendor", "Placeholder"), ("ONE TIME PAY VENDOR - P-CARD", "Placeholder"),
+    ("Z_Supplier Redacted by Finance", "Placeholder"), ("Social Services Provider", "Placeholder"),
+    ("Miscellaneous Janitorial Services", "Vendor"), ("Provider Partners", "Vendor"),
+])
+def test_catch_all_names_are_placeholders(name, kind):
+    assert payee_type(normalize_vendor(name)) == kind

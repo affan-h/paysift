@@ -15,10 +15,12 @@ def _load(name):
 def test_readme_numbers_match_the_results():
     readme = (ROOT / "README.md").read_text()
     s, v = _load("findings_chicago.json")["summary"], _load("validation.json")
+    real = _load("real_duplicates.json")
     first, last = v["splits"][0], v["splits"][-1]
     vendor_flagged = s["amount_flagged"] - s["amount_flagged_institutions"]
     vendor_paid = s["total_paid"] - s["institution_paid"]
     expected = [
+        f"found {real['found']} of the {real['both']} confirmed duplicates",
         f"{s['payments_analysed']:,}", money(s["total_paid"]),
         f"{s['payments_flagged']:,} ({s['pct_payments_flagged']}%)",
         f"{money(vendor_flagged)} of {money(vendor_paid)}",

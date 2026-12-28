@@ -6,20 +6,22 @@
     "vendors": 25809,
     "total_paid": 20441671557.67,
     "institution_paid": 8997807328.28,
+    "placeholder_payments": 0,
+    "placeholder_paid": 0.0,
     "start": "2025-01-02 00:00:00",
     "end": "2026-11-30 00:00:00",
-    "payments_flagged": 5172,
-    "payments_several_signals": 381,
-    "pct_payments_flagged": 2.71,
-    "amount_flagged": 1390777456.37,
-    "amount_flagged_institutions": 933846244.43,
-    "vendors_flagged": 1191,
-    "high_priority_vendors": 293
+    "payments_flagged": 5505,
+    "payments_several_signals": 400,
+    "pct_payments_flagged": 2.89,
+    "amount_flagged": 1390965487.91,
+    "amount_flagged_institutions": 933851079.42,
+    "vendors_flagged": 1309,
+    "high_priority_vendors": 315
   },
   "headlines": [
-    "5,172 of 190,647 payments (2.71%) are on the review list. 381 of them were flagged by several tests, so start there.",
-    "For ordinary vendors that is $456.9M of $11.44B paid (4.0%). Pension funds, banks and public bodies are counted separately: $933.8M of $9.00B.",
-    "293 of 25,809 vendors are High priority. Start with CENTER FOR CHANGING LIVES, which triggered 5 of the 12 tests.",
+    "5,505 of 190,647 payments (2.89%) are on the review list. 400 of them were flagged by several tests, so start there.",
+    "For ordinary vendors that is $457.1M of $11.44B paid (4.0%). Pension funds, banks and public bodies are counted separately: $933.9M of $9.00B.",
+    "315 of 25,809 vendors are High priority. Start with CENTER FOR CHANGING LIVES, which triggered 5 of the 12 tests.",
     "Ten vendors hold 53% of the flagged vendor money, led by GENUINE PARTS ($68.1M).",
     "1,893 payments repeat the same vendor, amount and day as another payment, most often for AT AND T (89).",
     "231 groups of payments stay under the $10,000 approval limit but add up past it.",
@@ -36,6 +38,14 @@
       "amount": 963716953.9499998
     },
     {
+      "test": "duplicate_near",
+      "label": "Near duplicate (same vendor and amount within days)",
+      "type": "main",
+      "exceptions": 1381,
+      "vendors": 697,
+      "amount": 55955164.86
+    },
+    {
       "test": "split_payment",
       "label": "Possible split payment around approval limit",
       "type": "main",
@@ -50,14 +60,6 @@
       "exceptions": 1122,
       "vendors": 349,
       "amount": 374736000.31
-    },
-    {
-      "test": "duplicate_near",
-      "label": "Near duplicate (same vendor and amount within days)",
-      "type": "main",
-      "exceptions": 1029,
-      "vendors": 535,
-      "amount": 55755573.400000006
     },
     {
       "test": "duplicate_lookalike",
@@ -109,8 +111,8 @@
     }
   ],
   "priority_counts": {
-    "Low": 1951,
-    "Medium": 928,
-    "High": 293
+    "Low": 1946,
+    "Medium": 1018,
+    "High": 315
   }
 }

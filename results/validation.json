@@ -1,32 +1,32 @@
 {
   "ledgers": 10,
-  "payments": 443154,
-  "planted": 3370,
+  "payments": 458645,
+  "planted": 3353,
   "review_list": {
-    "flagged": 5447,
-    "correct": 1830,
-    "several": 894,
-    "several_correct": 821,
-    "several_no_invoice": 545,
-    "several_no_invoice_correct": 496,
-    "several_main_found": 585,
-    "main_planted": 2172,
-    "main_found": 1493,
-    "precision": 0.33596475123921427,
-    "recall": 0.6873848987108656,
-    "several_precision": 0.9183445190156599,
-    "several_no_invoice_precision": 0.9100917431192661,
-    "one_signal_precision": 0.22161212387436854,
-    "base_rate": 0.007604579897733068
+    "flagged": 6192,
+    "correct": 1870,
+    "several": 1036,
+    "several_correct": 830,
+    "several_no_invoice": 599,
+    "several_no_invoice_correct": 470,
+    "several_main_found": 609,
+    "main_planted": 2158,
+    "main_found": 1533,
+    "precision": 0.30200258397932817,
+    "recall": 0.7103799814643188,
+    "several_precision": 0.8011583011583011,
+    "several_no_invoice_precision": 0.7846410684474123,
+    "one_signal_precision": 0.2017067494181536,
+    "base_rate": 0.007310665111360639
   },
   "vendors": {
-    "vendors": 5429,
-    "problem_vendors": 1706,
-    "high": 754,
-    "high_correct": 598,
-    "base_rate": 0.3142383496039786,
-    "high_precision": 0.7931034482758621,
-    "high_recall": 0.3505275498241501
+    "vendors": 5428,
+    "problem_vendors": 1720,
+    "high": 813,
+    "high_correct": 615,
+    "base_rate": 0.3168754605747974,
+    "high_precision": 0.7564575645756457,
+    "high_recall": 0.35755813953488375
   },
   "tests": [
     {
@@ -34,17 +34,17 @@
       "label": "Exact duplicate (same vendor, amount and date)",
       "main": true,
       "planted": 300,
-      "flagged": 537,
-      "correct": 240,
-      "precision": 0.44692737430167595,
-      "recall": 0.8,
+      "flagged": 589,
+      "correct": 235,
+      "precision": 0.398981324278438,
+      "recall": 0.7833333333333333,
       "precision_range": [
-        0.3230769230769231,
-        0.5531914893617021
+        0.3548387096774194,
+        0.48148148148148145
       ],
       "recall_range": [
         0.7,
-        0.9333333333333333
+        0.9
       ]
     },
     {
@@ -52,17 +52,17 @@
       "label": "Duplicate invoice number",
       "main": true,
       "planted": 700,
-      "flagged": 1020,
-      "correct": 522,
-      "precision": 0.5117647058823529,
-      "recall": 0.7457142857142857,
+      "flagged": 1014,
+      "correct": 484,
+      "precision": 0.47731755424063116,
+      "recall": 0.6914285714285714,
       "precision_range": [
-        0.47959183673469385,
-        0.55
+        0.4049586776859504,
+        0.5368421052631579
       ],
       "recall_range": [
-        0.6714285714285714,
-        0.8142857142857143
+        0.6142857142857143,
+        0.7428571428571429
       ]
     },
     {
@@ -70,53 +70,53 @@
       "label": "Near duplicate (same vendor and amount within days)",
       "main": true,
       "planted": 400,
-      "flagged": 256,
-      "correct": 164,
-      "precision": 0.640625,
-      "recall": 0.41,
+      "flagged": 452,
+      "correct": 246,
+      "precision": 0.5442477876106194,
+      "recall": 0.615,
       "precision_range": [
-        0.3181818181818182,
-        0.8
+        0.3958333333333333,
+        0.6842105263157895
       ],
       "recall_range": [
-        0.175,
-        0.525
+        0.475,
+        0.7
       ]
     },
     {
       "test": "duplicate_lookalike",
       "label": "Same amount paid to a look-alike vendor record",
       "main": true,
-      "planted": 121,
-      "flagged": 31,
+      "planted": 118,
+      "flagged": 33,
       "correct": 29,
-      "precision": 0.9354838709677419,
-      "recall": 0.2396694214876033,
+      "precision": 0.8787878787878788,
+      "recall": 0.2457627118644068,
       "precision_range": [
-        0.5,
+        0.4,
         1.0
       ],
       "recall_range": [
-        0.07142857142857142,
-        0.46153846153846156
+        0.08333333333333333,
+        0.45454545454545453
       ]
     },
     {
       "test": "split_payment",
       "label": "Possible split payment around approval limit",
       "main": true,
-      "planted": 1051,
-      "flagged": 2777,
-      "correct": 528,
-      "precision": 0.1901332373064458,
-      "recall": 0.5023786869647955,
+      "planted": 1040,
+      "flagged": 3290,
+      "correct": 551,
+      "precision": 0.16747720364741642,
+      "recall": 0.5298076923076923,
       "precision_range": [
-        0.08188976377952756,
-        0.40236686390532544
+        0.05735140771637122,
+        0.36813186813186816
       ],
       "recall_range": [
-        0.26595744680851063,
-        0.6355140186915887
+        0.3333333333333333,
+        0.6666666666666666
       ]
     },
     {
@@ -124,13 +124,13 @@
       "label": "Unusually large for this vendor",
       "main": true,
       "planted": 300,
-      "flagged": 1421,
-      "correct": 233,
-      "precision": 0.16396903589021816,
-      "recall": 0.7766666666666666,
+      "flagged": 1498,
+      "correct": 235,
+      "precision": 0.1568758344459279,
+      "recall": 0.7833333333333333,
       "precision_range": [
-        0.14054054054054055,
-        0.1926605504587156
+        0.11475409836065574,
+        0.1984732824427481
       ],
       "recall_range": [
         0.6666666666666666,
@@ -141,18 +141,18 @@
       "test": "just_below_threshold",
       "label": "Just below approval limit",
       "main": false,
-      "planted": 328,
-      "flagged": 2066,
-      "correct": 169,
-      "precision": 0.08180058083252661,
-      "recall": 0.5152439024390244,
+      "planted": 325,
+      "flagged": 2275,
+      "correct": 175,
+      "precision": 0.07692307692307693,
+      "recall": 0.5384615384615384,
       "precision_range": [
-        0.057777777777777775,
-        0.15789473684210525
+        0.05185185185185185,
+        0.1152073732718894
       ],
       "recall_range": [
-        0.41935483870967744,
-        0.6176470588235294
+        0.4,
+        0.7272727272727273
       ]
     },
     {
@@ -160,16 +160,16 @@
       "label": "New vendor with large first payment",
       "main": false,
       "planted": 120,
-      "flagged": 146,
+      "flagged": 136,
       "correct": 93,
-      "precision": 0.636986301369863,
+      "precision": 0.6838235294117647,
       "recall": 0.775,
       "precision_range": [
-        0.45454545454545453,
-        0.8181818181818182
+        0.5294117647058824,
+        1.0
       ],
       "recall_range": [
-        0.4166666666666667,
+        0.5833333333333334,
         1.0
       ]
     },
@@ -178,17 +178,17 @@
       "label": "Large round-number amount",
       "main": false,
       "planted": 300,
-      "flagged": 5278,
-      "correct": 224,
-      "precision": 0.042440318302387266,
-      "recall": 0.7466666666666667,
+      "flagged": 5184,
+      "correct": 202,
+      "precision": 0.03896604938271605,
+      "recall": 0.6733333333333333,
       "precision_range": [
-        0.030973451327433628,
-        0.06009615384615385
+        0.030523255813953487,
+        0.04736842105263158
       ],
       "recall_range": [
-        0.6333333333333333,
-        0.8666666666666667
+        0.5666666666666667,
+        0.8333333333333334
       ]
     },
     {
@@ -196,13 +196,13 @@
       "label": "Paid on a weekend or public holiday",
       "main": false,
       "planted": 250,
-      "flagged": 1270,
+      "flagged": 1804,
       "correct": 250,
-      "precision": 0.1968503937007874,
+      "precision": 0.1385809312638581,
       "recall": 1.0,
       "precision_range": [
-        0.16666666666666666,
-        0.30864197530864196
+        0.1059322033898305,
+        0.1893939393939394
       ],
       "recall_range": [
         1.0,
@@ -214,13 +214,13 @@
       "label": "Credit with no matching payment",
       "main": false,
       "planted": 200,
-      "flagged": 469,
+      "flagged": 450,
       "correct": 200,
-      "precision": 0.42643923240938164,
+      "precision": 0.4444444444444444,
       "recall": 1.0,
       "precision_range": [
-        0.35714285714285715,
-        0.5405405405405406
+        0.37037037037037035,
+        0.5263157894736842
       ],
       "recall_range": [
         1.0,
@@ -231,99 +231,99 @@
       "test": "name_variant",
       "label": "Similar vendor name (possible duplicate vendor record)",
       "main": false,
-      "planted": 298,
+      "planted": 296,
       "flagged": 201,
-      "correct": 188,
-      "precision": 0.9353233830845771,
-      "recall": 0.6308724832214765,
+      "correct": 190,
+      "precision": 0.945273631840796,
+      "recall": 0.6418918918918919,
       "precision_range": [
-        0.7391304347826086,
+        0.72,
         1.0
       ],
       "recall_range": [
-        0.3333333333333333,
-        0.7333333333333333
+        0.4,
+        0.8
       ]
     }
   ],
   "rankings": [
     {
       "ranking": "Number of different tests",
-      "top_10": 0.96,
-      "top_25": 0.884,
-      "top_50": 0.85,
-      "auc": 0.8312892433007605
+      "top_10": 0.9099999999999999,
+      "top_25": 0.8640000000000001,
+      "top_50": 0.812,
+      "auc": 0.8199202739903134
     },
     {
       "ranking": "PaySift score",
-      "top_10": 0.9099999999999999,
-      "top_25": 0.8800000000000001,
-      "top_50": 0.8140000000000001,
-      "auc": 0.8225502420295436
+      "top_10": 0.95,
+      "top_25": 0.8480000000000001,
+      "top_50": 0.7939999999999999,
+      "auc": 0.8122094967356404
     },
     {
       "ranking": "Version 1 (hand-picked weights)",
-      "top_10": 0.8700000000000001,
-      "top_25": 0.8480000000000001,
-      "top_50": 0.798,
-      "auc": 0.8007253130500764
+      "top_10": 0.8300000000000001,
+      "top_25": 0.7919999999999999,
+      "top_50": 0.77,
+      "auc": 0.7864190162802637
     },
     {
       "ranking": "Number of flags",
-      "top_10": 0.58,
-      "top_25": 0.28400000000000003,
-      "top_50": 0.422,
-      "auc": 0.7635510292825886
+      "top_10": 0.56,
+      "top_25": 0.27199999999999996,
+      "top_50": 0.40800000000000003,
+      "auc": 0.7570386591098468
     },
     {
       "ranking": "Flagged amount",
-      "top_10": 0.64,
-      "top_25": 0.6679999999999999,
-      "top_50": 0.6540000000000001,
-      "auc": 0.7225228951529493
+      "top_10": 0.55,
+      "top_25": 0.656,
+      "top_50": 0.648,
+      "auc": 0.7180372814821976
     },
     {
       "ranking": "Total paid",
-      "top_10": 0.27,
-      "top_25": 0.30000000000000004,
-      "top_50": 0.31599999999999995,
-      "auc": 0.49578710621380234
+      "top_10": 0.26000000000000006,
+      "top_25": 0.296,
+      "top_50": 0.30599999999999994,
+      "auc": 0.4905551203491803
     },
     {
       "ranking": "Number of payments",
-      "top_10": 0.33999999999999997,
-      "top_25": 0.33999999999999997,
-      "top_50": 0.31399999999999995,
-      "auc": 0.4655707981490588
+      "top_10": 0.25,
+      "top_25": 0.28800000000000003,
+      "top_50": 0.284,
+      "auc": 0.4516524062956342
     }
   ],
   "splits": [
     {
       "rule": "Under the limit each, over it together, within 5 days",
-      "flagged": 50834,
-      "correct": 952,
-      "planted": 1051,
-      "false_alarms": 49882,
-      "precision": 0.01872762324428532,
-      "recall": 0.9058039961941009
+      "flagged": 49579,
+      "correct": 928,
+      "planted": 1040,
+      "false_alarms": 48651,
+      "precision": 0.018717602210613363,
+      "recall": 0.8923076923076924
     },
     {
       "rule": "+ unusual for this vendor (under 5% likely)",
-      "flagged": 10068,
-      "correct": 769,
-      "planted": 1051,
-      "false_alarms": 9299,
-      "precision": 0.07638061183949146,
-      "recall": 0.7316841103710752
+      "flagged": 10112,
+      "correct": 740,
+      "planted": 1040,
+      "false_alarms": 9372,
+      "precision": 0.07318037974683544,
+      "recall": 0.7115384615384616
     },
     {
       "rule": "+ very unusual (under 0.5% likely, default)",
-      "flagged": 2777,
-      "correct": 528,
-      "planted": 1051,
-      "false_alarms": 2249,
-      "precision": 0.1901332373064458,
-      "recall": 0.5023786869647955
+      "flagged": 3290,
+      "correct": 551,
+      "planted": 1040,
+      "false_alarms": 2739,
+      "precision": 0.16747720364741642,
+      "recall": 0.5298076923076923
     }
   ]
 }

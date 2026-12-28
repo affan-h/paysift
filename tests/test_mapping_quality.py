@@ -52,6 +52,15 @@ def test_coverage_window_drops_thin_months():
     assert w.excluded_rows == 13
 
 
+def test_coverage_window_keeps_a_quiet_month_but_not_a_long_gap():
+    def window(quiet):
+        months = pd.period_range("2023-01", periods=24, freq="M")
+        dates = [m.to_timestamp() for i, m in enumerate(months) for _ in range(5 if i in quiet else 100)]
+        return find_coverage_window(pd.DataFrame({"date": dates}))
+    assert window([12]) is None or window([12]).excluded_rows == 0      # one slow January
+    assert window(range(4, 10)).start == pd.Timestamp("2023-11-01")     # six thin months
+
+
 def test_quality_warns_when_amount_is_repeated_on_every_line():
     raw = pd.DataFrame({"v": ["A"] * 6, "a": [100, 100, 100, 50, 50, 50],
                         "d": ["2025-01-01"] * 6, "p": ["P1", "P1", "P1", "P2", "P2", "P2"]})
