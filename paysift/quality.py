@@ -33,6 +33,12 @@ class CoverageWindow:
     low_months: list[str]
 
 
+def is_cancelled(status: pd.Series) -> pd.Series:
+    """True where the status says the payment was void, cancelled, stopped or reversed."""
+    s = status.astype("string").str.upper().str.strip()
+    return (s.str.contains(r"\b(?:VOID|CANCEL|STOPPED|REVERS)", regex=True) | (s == "V")).fillna(False).astype(bool)
+
+
 def monthly_counts(df: pd.DataFrame) -> pd.Series:
     d = df["date"].dropna()
     if d.empty:
@@ -42,28 +48,27 @@ def monthly_counts(df: pd.DataFrame) -> pd.Series:
     return counts.reindex(full, fill_value=0)
 
 
-def find_coverage_window(df: pd.DataFrame, min_share: float = 0.5) -> CoverageWindow | None:
+def find_coverage_window(df: pd.DataFrame, min_share: float = 0.5, max_quiet: int = 3) -> CoverageWindow | None:
     """Find the longest run of months whose volume looks complete.
 
     A month is 'low coverage' if it has fewer than `min_share` x the 90th
     percentile monthly row count. Public extracts often mix detailed and
     summarised periods, or end mid-month; this keeps those out of the
-    comparison so they do not distort the tests.
+    comparison so they do not distort the tests. Up to `max_quiet` low months in
+    a row inside the run are kept: a slow January is normal, a missing year is not.
     """
     m = monthly_counts(df)
     if len(m) < 3:
         return None
     ok = m >= min_share * m.quantile(0.9)
-    best, run_start, best_len = None, None, 0
-    for i, flag in enumerate(ok.to_list() + [False]):
-        if flag and run_start is None:
-            run_start = i
-        elif not flag and run_start is not None:
-            if i - run_start > best_len:
-                best, best_len = (run_start, i - 1), i - run_start
-            run_start = None
-    if best is None:
-        return None
+    full = [i for i, flag in enumerate(ok) if flag]
+    runs = [[full[0], full[0]]]
+    for i in full[1:]:
+        if i - runs[-1][1] - 1 <= max_quiet:
+            runs[-1][1] = i
+        else:
+            runs.append([i, i])
+    best = max(runs, key=lambda r: r[1] - r[0])
     start = m.index[best[0]].start_time
     end = m.index[best[1]].end_time.normalize()
     inside = df["date"].between(start, end)
@@ -109,6 +114,16 @@ def run_quality_checks(
 
     add("Exact duplicate rows in the file", WARN if raw_duplicate_rows else PASS, raw_duplicate_rows,
         "Rows identical in every original column. Could be a double posting or an extract issue.")
+
+    if "status" in std:
+        cancelled = is_cancelled(std["status"])
+        add("Cancelled or void payments", INFO if cancelled.any() else PASS, cancelled.sum(),
+            "Left out of the tests, so a cancelled check and its replacement do not look like a duplicate.")
+    placeholder = std["payee_type"] == "Placeholder" if "payee_type" in std else pd.Series(False, index=std.index)
+    add("Payments under a catch-all vendor name", WARN if placeholder.mean() > 0.05 else INFO if placeholder.any()
+        else PASS, placeholder.sum(),
+        "Names like 'Miscellaneous Vendor' stand for many different payees, so these rows are not tested. "
+        "Ask for the real payee names.")
 
     names = std["vendor_raw"].dropna()
     collapsed = names.nunique() - names.str.upper().str.replace(r"[^A-Z0-9]", "", regex=True).nunique()

@@ -95,7 +95,9 @@ def sidebar() -> tuple[str, AnalysisConfig, str | None]:
                          "so 10,000 is an assumption."),
                 materiality=st.number_input(
                     "Ignore small amounts below ($)", 0.0, 1e9, d.materiality, step=100.0,
-                    help="Applies to near duplicates and unusually large payments."),
+                    help="Applies to look-alike vendor payments and unusually large payments."),
+                near_duplicate_min=st.number_input(
+                    "Ignore near duplicates below ($)", 0.0, 1e9, d.near_duplicate_min, step=50.0),
                 near_duplicate_days=st.slider("Near-duplicate window (days)", 1, 60, d.near_duplicate_days),
                 split_window_days=st.slider("Split-payment window (days)", 0, 14, d.split_window_days),
             )
@@ -288,8 +290,9 @@ def exceptions_table(flags: pd.DataFrame) -> None:
 
 def accuracy(config: AnalysisConfig) -> None:
     v = json.loads((ROOT / "results" / "validation.json").read_text())
+    real = json.loads((ROOT / "results" / "real_duplicates.json").read_text())
     review, ranked, tests = v["review_list"], v["vendors"], pd.DataFrame(v["tests"])
-    st.write(f"Real payments have no answer key. So PaySift was tested on {v['ledgers']} made-up ledgers with "
+    st.write(f"Real payments rarely come with an answer key. So PaySift was tested on {v['ledgers']} made-up ledgers with "
              f"{v['planted']:,} problems planted among {v['payments']:,} payments. They also contain innocent "
              "look-alikes, such as round retainers and invoices paid in instalments. None were used to choose the rules. "
              "These results do not change with the dataset you pick.")
@@ -303,6 +306,9 @@ def accuracy(config: AnalysisConfig) -> None:
     st.write("Payments with several signals are the reliable part of the list. Most single-signal flags are false "
              "alarms, and some problems are missed. "
              "The list tells a reviewer where to look first. It does not replace looking.")
+    st.write("**Checked against real duplicates:** two cities record the credits they got back for duplicate payments. "
+             f"PaySift found {real['found']} of the {real['both']} confirmed duplicates where both payments are in the "
+             "file. It mostly misses invoices paid again under a different invoice number.")
 
     def percent(label: str, meaning: str):
         return st.column_config.NumberColumn(label, format="%.0f%%", help=meaning)

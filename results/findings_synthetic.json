@@ -1,131 +1,133 @@
 {
   "summary": {
-    "rows_in_file": 67826,
-    "lines_analysed": 67826,
-    "payments_analysed": 45552,
+    "rows_in_file": 68691,
+    "lines_analysed": 68691,
+    "payments_analysed": 46237,
     "vendors": 543,
-    "total_paid": 172367038.0,
+    "total_paid": 227744956.23,
     "institution_paid": 0.0,
+    "placeholder_payments": 0,
+    "placeholder_paid": 0.0,
     "start": "2024-01-02 00:00:00",
     "end": "2025-12-31 00:00:00",
-    "payments_flagged": 643,
-    "payments_several_signals": 90,
-    "pct_payments_flagged": 1.41,
-    "amount_flagged": 7443346.58,
+    "payments_flagged": 456,
+    "payments_several_signals": 101,
+    "pct_payments_flagged": 0.99,
+    "amount_flagged": 9863854.38,
     "amount_flagged_institutions": 0.0,
-    "vendors_flagged": 184,
-    "high_priority_vendors": 71
+    "vendors_flagged": 211,
+    "high_priority_vendors": 81
   },
   "headlines": [
-    "643 of 45,552 payments (1.41%) are on the review list. 90 of them were flagged by several tests, so start there.",
-    "For ordinary vendors that is $7.4M of $172.4M paid (4.3%). Pension funds, banks and public bodies are counted separately: $0.00 of $0.00.",
-    "71 of 543 vendors are High priority. Start with STERLING BUILDERS, which triggered 7 of the 12 tests.",
-    "Ten vendors hold 45% of the flagged vendor money, led by EVERGREEN ROOFING ($798.7K).",
-    "47 payments repeat the same vendor, amount and day as another payment, most often for LIBERTY LABORATORIES (2).",
-    "77 groups of payments stay under the $10,000 approval limit but add up past it.",
-    "11 groups of vendors have almost identical names, such as IRONWOOD INSURANCE BROKERS and IRONWOOD INSURANCE BROK."
+    "456 of 46,237 payments (0.99%) are on the review list. 101 of them were flagged by several tests, so start there.",
+    "For ordinary vendors that is $9.9M of $227.7M paid (4.3%). Pension funds, banks and public bodies are counted separately: $0.00 of $0.00.",
+    "81 of 543 vendors are High priority. Start with REDWOOD ELECTRIC, which triggered 6 of the 12 tests.",
+    "Ten vendors hold 53% of the flagged vendor money, led by DELTA BUILDERS GROUP ($1.6M).",
+    "66 payments repeat the same vendor, amount and day as another payment, most often for BLUEWATER BUILDERS (2).",
+    "43 groups of payments stay under the $10,000 approval limit but add up past it.",
+    "13 groups of vendors have almost identical names, such as EVERGREEN ELECTRIC and EVERGREEN ELECTRICC O."
   ],
   "tests": [
     {
       "test": "split_payment",
       "label": "Possible split payment around approval limit",
       "type": "main",
-      "exceptions": 393,
-      "vendors": 36,
-      "amount": 2130533.29
+      "exceptions": 174,
+      "vendors": 37,
+      "amount": 898638.3499999999
     },
     {
       "test": "vendor_outlier",
       "label": "Unusually large for this vendor",
       "type": "main",
-      "exceptions": 127,
-      "vendors": 83,
-      "amount": 4911592.12
+      "exceptions": 131,
+      "vendors": 86,
+      "amount": 8244210.879999999
     },
     {
       "test": "duplicate_invoice",
       "label": "Duplicate invoice number",
       "type": "main",
-      "exceptions": 98,
-      "vendors": 80,
-      "amount": 324966.62
+      "exceptions": 110,
+      "vendors": 89,
+      "amount": 288864.77
     },
     {
       "test": "duplicate_exact",
       "label": "Exact duplicate (same vendor, amount and date)",
       "type": "main",
-      "exceptions": 47,
-      "vendors": 43,
-      "amount": 224090.90000000002
+      "exceptions": 66,
+      "vendors": 62,
+      "amount": 607909.49
     },
     {
       "test": "duplicate_near",
       "label": "Near duplicate (same vendor and amount within days)",
       "type": "main",
-      "exceptions": 27,
-      "vendors": 24,
-      "amount": 148803.61000000002
+      "exceptions": 44,
+      "vendors": 40,
+      "amount": 116960.79000000002
     },
     {
       "test": "duplicate_lookalike",
       "label": "Same amount paid to a look-alike vendor record",
       "type": "main",
-      "exceptions": 4,
-      "vendors": 4,
-      "amount": 15027.3
+      "exceptions": 5,
+      "vendors": 5,
+      "amount": 25161.239999999998
     },
     {
       "test": "round_amount",
       "label": "Large round-number amount",
       "type": "supporting",
-      "exceptions": 441,
-      "vendors": 40,
-      "amount": 5367000.0
+      "exceptions": 380,
+      "vendors": 33,
+      "amount": 5554000.0
     },
     {
       "test": "just_below_threshold",
       "label": "Just below approval limit",
       "type": "supporting",
-      "exceptions": 189,
-      "vendors": 53,
-      "amount": 1841805.19
+      "exceptions": 233,
+      "vendors": 59,
+      "amount": 2271519.36
     },
     {
       "test": "weekend_holiday",
       "label": "Paid on a weekend or public holiday",
       "type": "supporting",
-      "exceptions": 144,
+      "exceptions": 136,
       "vendors": 30,
-      "amount": 460935.82999999996
+      "amount": 422555.89
     },
     {
       "test": "negative_amount",
       "label": "Credit with no matching payment",
       "type": "supporting",
-      "exceptions": 50,
+      "exceptions": 47,
       "vendors": 43,
-      "amount": 84969.08
+      "amount": 101519.54000000001
     },
     {
       "test": "name_variant",
       "label": "Similar vendor name (possible duplicate vendor record)",
       "type": "supporting",
-      "exceptions": 22,
-      "vendors": 22,
+      "exceptions": 26,
+      "vendors": 26,
       "amount": NaN
     },
     {
       "test": "new_vendor_large",
       "label": "New vendor with large first payment",
       "type": "supporting",
-      "exceptions": 18,
-      "vendors": 18,
-      "amount": 576966.88
+      "exceptions": 15,
+      "vendors": 15,
+      "amount": 495187.5
     }
   ],
   "priority_counts": {
-    "Medium": 126,
-    "Low": 92,
-    "High": 71
+    "Medium": 138,
+    "Low": 90,
+    "High": 81
   }
 }

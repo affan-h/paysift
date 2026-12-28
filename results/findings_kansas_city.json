@@ -6,20 +6,22 @@
     "vendors": 5996,
     "total_paid": 2090812334.57,
     "institution_paid": 727482250.31,
+    "placeholder_payments": 0,
+    "placeholder_paid": 0.0,
     "start": "2025-01-03 00:00:00",
     "end": "2025-12-31 00:00:00",
-    "payments_flagged": 670,
-    "payments_several_signals": 37,
-    "pct_payments_flagged": 2.22,
-    "amount_flagged": 41189652.18,
+    "payments_flagged": 709,
+    "payments_several_signals": 38,
+    "pct_payments_flagged": 2.35,
+    "amount_flagged": 41209034.62,
     "amount_flagged_institutions": 121547.81,
-    "vendors_flagged": 323,
-    "high_priority_vendors": 25
+    "vendors_flagged": 347,
+    "high_priority_vendors": 31
   },
   "headlines": [
-    "670 of 30,173 payments (2.22%) are on the review list. 37 of them were flagged by several tests, so start there.",
+    "709 of 30,173 payments (2.35%) are on the review list. 38 of them were flagged by several tests, so start there.",
     "For ordinary vendors that is $41.1M of $1.36B paid (3.0%). Pension funds, banks and public bodies are counted separately: $121.5K of $727.5M.",
-    "25 of 5,996 vendors are High priority. Start with ECONOMIC DEVELOPMENT, which triggered 4 of the 12 tests.",
+    "31 of 5,996 vendors are High priority. Start with ECONOMIC DEVELOPMENT, which triggered 4 of the 12 tests.",
     "Ten vendors hold 60% of the flagged vendor money, led by SP PLUS ($10.5M).",
     "301 payments repeat the same vendor, amount and day as another payment, most often for KANSAS CITY MUNICIPAL COURT (13).",
     "22 groups of payments stay under the $10,000 approval limit but add up past it.",
@@ -46,9 +48,9 @@
       "test": "duplicate_near",
       "label": "Near duplicate (same vendor and amount within days)",
       "type": "main",
-      "exceptions": 89,
-      "vendors": 79,
-      "amount": 3710627.4299999997
+      "exceptions": 129,
+      "vendors": 113,
+      "amount": 3730386.9699999997
     },
     {
       "test": "split_payment",
@@ -108,8 +110,8 @@
     }
   ],
   "priority_counts": {
-    "Low": 445,
-    "Medium": 328,
-    "High": 25
+    "Low": 441,
+    "Medium": 348,
+    "High": 31
   }
 }

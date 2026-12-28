@@ -1,334 +1,339 @@
 payment_id,vendor_name,anomaly
-PV1000241,Apex Builders Partners,split_payment
-PV1000379,Apex Builders Partners,split_payment
-PV1000464,Apex Builders Partners,split_payment
-PV1000465,Apex Builders Partners,split_payment
-PV1000542,Vantage Medical Co.,round_amount
-PV1001146,Falcon Paving Partners,round_amount
-PV1001697,Evergreen Paving Corp,vendor_outlier
-PV1001932,Oakridge Printing,duplicate_exact
-PV1002199,Riverside Uniforms Group,just_below_threshold
-PV1002321,Juniper Supply Inc,just_below_threshold
-PV1002991,Summit Printing,weekend_holiday
-PV1003114,Liberty Laboratories Corp,duplicate_near
-PV1003424,Silverline Staffing,split_payment
-PV1003425,Silverline Staffing,split_payment
-PV1003765,Redwood Insurance Brokers LLC,split_payment
-PV1003766,Redwood Insurance Brokers LLC,split_payment
-PV1003855,Redwood Insurance Brokers LLC,split_payment
-PV1003856,Redwood Insurance Brokers LLC,split_payment
-PV1004561,Silverline Plumbing,just_below_threshold
-PV1004865,Apex Analytics Incs,duplicate_lookalike
-PV1004884,Falcon Laboratories Partners,just_below_threshold
-PV1005009,Quantum Legal Services Co.,vendor_outlier
-PV1005110,Summit Consulting Partners,new_vendor_large
-PV1005441,Falcon Uniforms Partners,duplicate_exact
-PV1005479,Orchard Staffing LLC,duplicate_exact
-PV1005826,Redwood Consulting,vendor_outlier
-PV1006567,Prairie Janitorial Corp,round_amount
-PV1006593,Apex Security Corp,vendor_outlier
-PV1006738,Union Analytics Co.,weekend_holiday
-PV1007010,Cardinal Software,duplicate_near
-PV1007168,Liberty Catering LLC,vendor_outlier
-PV1007235,Evergreen Engineering,split_payment
-PV1007318,Delta Catering Partners,split_payment
-PV1007319,Delta Catering Partners,split_payment
-PV1007320,Delta Catering Partners,split_payment
-PV1007327,Evergreen Engineering,split_payment
-PV1007533,Harbor Uniforms Corp,duplicate_near
-PV1007584,Delta Catering Partners,split_payment
-PV1007660,Union Janitorial LLC,weekend_holiday
-PV1008076,Westgate Paving Corp,weekend_holiday
-PV1008184,Lakeshore Landscaping Inc,round_amount
-PV1008260,Midway Engineering Partners,negative_amount
-PV1008389,Granite Engineering Inc,duplicate_near
-PV1008514,Northfield Plumbing Partners,duplicate_exact
-PV1008552,ummit Legal Services Group,duplicate_lookalike
-PV1008567,Eastside Landscaping LLC,round_amount
-PV1008767,Northfield Analytics Corp,round_amount
-PV1008995,Pioneer Paving Partners,split_payment
-PV1008996,Pioneer Paving Partners,split_payment
-PV1009053,Granite Staffing Group,negative_amount
-PV1009248,Granite Builders Group,round_amount
-PV1009322,Apex Medical Partners,weekend_holiday
-PV1009633,Juniper Engineering Inc,vendor_outlier
-PV1009734,Northstar Plumbing Group,duplicate_near
-PV1009751,Sterling Analytics Corp,split_payment
-PV1009841,Silverline Plumbing,just_below_threshold
-PV1009843,Sterling Analytics Corp,split_payment
-PV1009938,Trident Insurance Brokers Inc,round_amount
-PV1010030,Apex Staffing Group,round_amount
-PV1010277,Beacon Laboratories Corp,new_vendor_large
-PV1011018,Falcon Laboratories Partners,just_below_threshold
-PV1011149,Trident Security,duplicate_exact
-PV1011427,Horizon Insurance Brokers Corp,round_amount
-PV1011444,Midway Engineering Partners,vendor_outlier
-PV1011539,Riverside Laboratories Partners,just_below_threshold
-PV1011558,Westgate Office Products Corp,split_payment
-PV1011559,Westgate Office Products Corp,split_payment
-PV1011641,Union Plumbing Partners,weekend_holiday
-PV1011647,Cardinal Paving Co.,duplicate_near
-PV1011657,Falcon Paving Partners,negative_amount
-PV1011758,Meridian Engineering Co.,split_payment
-PV1011765,Northfield Analytics Corp,just_below_threshold
-PV1011826,Meridian Engineering Co.,split_payment
-PV1011827,Meridian Engineering Co.,split_payment
-PV1011883,Falcon Laboratories Partners,just_below_threshold
-PV1011919,Meridian Engineering Co.,split_payment
-PV1012136,Apex Builders Partners,duplicate_near
-PV1012167,Liberty Laboratories Corp,duplicate_exact
-PV1012198,Riverside Laboratories Partners,just_below_threshold
-PV1012200,Trident Electric LLC,vendor_outlier
-PV1012222,Eastside Roofing Inc,vendor_outlier
-PV1012275,Quantum Engineering,split_payment
-PV1012363,Quantum Engineering,split_payment
-PV1012389,Beacon Supply Co.,negative_amount
-PV1012443,Oakridge Janitorial,round_amount
-PV1012502,Crescent Catering Co.,split_payment
-PV1012582,Quantum Engineering,split_payment
-PV1012673,Quantum Engineering,split_payment
-PV1012709,Crescent Catering Co.,split_payment
-PV1012710,Crescent Catering Co.,split_payment
-PV1012893,Crescent Catering Co.,split_payment
-PV1012928,Liberty Laboratories Corp,negative_amount
-PV1013524,Union Electric,split_payment
-PV1013687,Siverline Roofing Co.,duplicate_lookalike
-PV1013691,Union Electric,split_payment
-PV1013692,Union Electric,split_payment
-PV1013740,Oakridge Janitorial,round_amount
-PV1013774,Orchard Staffing LLC,weekend_holiday
-PV1013775,Prairie Software Co.,weekend_holiday
-PV1014683,Ironwood Plumbing LLC,round_amount
-PV1014962,Trident Software LLC,duplicate_near
-PV1015029,Pioneer Software,new_vendor_large
-PV1015065,Falcon Laboratories Partners,round_amount
-PV1015117,Apex Electric Inc,duplicate_near
-PV1015242,Northstar Plumbing Group,round_amount
-PV1015350,Delta Catering Partners,split_payment
-PV1015351,Delta Catering Partners,split_payment
-PV1015692,Delta Catering Partners,split_payment
-PV1015749,Riverside Roofing Group,vendor_outlier
-PV1015815,Pioneer Roofing Corp,duplicate_near
-PV1015990,Ironwood Printing LLC,duplicate_near
-PV1016030,Redwood Janitorial Co.,new_vendor_large
-PV1016348,Sterling Builders Co.,split_payment
-PV1016447,Delta Consulting Partners,vendor_outlier
-PV1016597,Quantum Legal Services Co.,duplicate_exact
-PV1016600,Sterling Builders Co.,split_payment
-PV1016831,Prairie Builders Corp,duplicate_exact
-PV1016954,Evergreen Security Corp,duplicate_near
-PV1017386,Quantum Analytics Group,negative_amount
-PV1017402,Union Electric,vendor_outlier
-PV1017456,Quantum Analytics Grop,duplicate_lookalike
-PV1017479,Cardinal Paving Co.,duplicate_near
-PV1017529,Oakridge Security Partners,negative_amount
-PV1017637,Trident Janitorial Group,new_vendor_large
-PV1017641,Apex Staffing Group,negative_amount
-PV1017899,Redwood Insurance Brokers LLC,just_below_threshold
-PV1017924,Beacon Janitorial,vendor_outlier
-PV1018185,Meridian Supply Partners,vendor_outlier
-PV1018279,Midway Logistics LLC,duplicate_exact
-PV1018283,Northstar Janitorial Group East,duplicate_exact
-PV1018673,Redwood Engineering Co.,new_vendor_large
-PV1018690,Summit Insurance Brokers LLC,weekend_holiday
-PV1018970,Sterling Builders Co.,duplicate_near
-PV1019106,Northstar Plumbing Group,duplicate_near
-PV1019153,Delta Plumbing Partners,split_payment
-PV1019154,Delta Plumbing Partners,split_payment
-PV1019155,Delta Plumbing Partners,split_payment
-PV1019156,Delta Plumbing Partners,split_payment
-PV1019323,Silverline Staffing,vendor_outlier
-PV1019400,Riverside Laboratories Partners,duplicate_near
-PV1019495,Westgate Laboratories Inc,round_amount
-PV1019496,Ironwood Printing LLC,weekend_holiday
-PV1019500,Beacon Paving LLC,negative_amount
-PV1019553,Midway Catering Group,duplicate_near
-PV1020088,Apex Paving Inc,round_amount
-PV1020103,Falcon Software Corp,duplicate_near
-PV1020441,Delta Catering Partners,split_payment
-PV1020520,Delta Catering Partners,split_payment
-PV1020602,Delta Catering Partners,split_payment
-PV1021576,Orchard Staffing LLC,weekend_holiday
-PV1021624,Ironwood Office Products Partners,duplicate_near
-PV1021925,Granite Towing Group,negative_amount
-PV1022332,Union Laboratories Group,duplicate_exact
-PV1022486,Silverline Plumbing,just_below_threshold
-PV1022639,Ironwood Medical LLC,round_amount
-PV1022865,Eastside Uniforms Partners,weekend_holiday
-PV1023027,Summit Printing,duplicate_exact
-PV1023061,Falcon Laboratories Partners,just_below_threshold
-PV1023113,Riverside Laboratories Partners,round_amount
-PV1023398,Apex Staffing Group,vendor_outlier
-PV1023442,Liberty Supply Group,round_amount
-PV1023501,Delta Electric Corp,duplicate_near
-PV1023513,Granite Medical,new_vendor_large
-PV1023630,Horizon Security,vendor_outlier
-PV1023695,Union Plumbing Partners,split_payment
-PV1023748,Keystone Roofing Corp,split_payment
-PV1023749,Keystone Roofing Corp,split_payment
-PV1023811,Union Plumbing Partners,split_payment
-PV1023848,Keystone Roofing Corp,split_payment
-PV1023887,Union Plumbing Partners,split_payment
-PV1024210,Riverside Insurance Brokers Co.,new_vendor_large
-PV1024223,Keystone Roofing Corp,weekend_holiday
-PV1024573,Riverside Uniforms Group,just_below_threshold
-PV1024689,Delta Catering Partners,split_payment
-PV1024690,Delta Catering Partners,split_payment
-PV1024768,Delta Catering Partners,split_payment
-PV1024769,Delta Catering Partners,split_payment
-PV1025182,Midway Builders Group,negative_amount
-PV1025197,Patriot Plumbing Co.,duplicate_near
-PV1025247,Delta Consulting Partners,duplicate_near
-PV1025370,Ironwood Medical LLC,just_below_threshold
-PV1025955,Union Electric,weekend_holiday
-PV1025987,Falcon Paving Partners,duplicate_exact
-PV1026262,Oakridge Medical Corp,negative_amount
-PV1026387,Delta Insurance Brokers Corp,weekend_holiday
-PV1026432,Northfield Landscaping Co.,split_payment
-PV1026578,Northfield Landscaping Co.,split_payment
-PV1026579,Northfield Landscaping Co.,split_payment
-PV1026666,Northfield Landscaping Co.,split_payment
-PV1026815,Delta Insurance Brokers Corp,round_amount
-PV1027112,Granite Catering Group,negative_amount
-PV1027132,Keystone Landscaping Corp,vendor_outlier
-PV1027188,Summit Office Products Group West,split_payment
-PV1027258,Northfield Paving LLC East,duplicate_exact
-PV1027294,Summit Office Products Group West,split_payment
-PV1027563,Falcon Landscaping Co.,new_vendor_large
-PV1027632,Westgate Staffing Corp,duplicate_exact
-PV1027665,Ironwood Insurance Brok Inc,duplicate_lookalike
-PV1027866,Keystone Staffing Partners,round_amount
-PV1027959,Juniper Supply Inc,just_below_threshold
-PV1028068,Northstar Plumbing Group,round_amount
-PV1028083,Riverside Laboratories Partners,just_below_threshold
-PV1028195,Liberty Security Partners,weekend_holiday
-PV1028506,Oakridge Janitorial,vendor_outlier
-PV1029354,Prairie Electric Corp,negative_amount
-PV1029406,Harbor Insurance Brokers,duplicate_exact
-PV1029424,Lakeshore Landscaping Inc,just_below_threshold
-PV1029522,Horizon Towing Inc,round_amount
-PV1029612,Harbor Plumbing West,round_amount
-PV1029913,Union Laboratories Group,negative_amount
-PV1029936,Harbor Pavin Co.,duplicate_lookalike
-PV1030167,Westgate Legal Services LLC,duplicate_exact
-PV1030384,Lakeshore Roofing Corp,duplicate_near
-PV1030419,Harbor Catering West,weekend_holiday
-PV1030465,Juniper Supply Inc,vendor_outlier
-PV1030928,Granite Roofing Inc,new_vendor_large
-PV1031001,Vantage Builders,split_payment
-PV1031099,Vantage Builders,split_payment
-PV1031100,Vantage Builders,split_payment
-PV1031145,Juniper Supply Inc,vendor_outlier
-PV1031299,Westgate Printing,duplicate_near
-PV1031645,Delta Insurance Brokers Corp,duplicate_near
-PV1031781,Juniper Medical Partners,vendor_outlier
-PV1031863,Falcon Laboratories Partners,just_below_threshold
-PV1031915,Redwood Insurance Brokers LLC,duplicate_near
-PV1031930,Trident Logistics LLC,split_payment
-PV1032007,Riverside Logistics Co.,round_amount
-PV1032018,Trident Logistics LLC,split_payment
-PV1032068,Juniper Supply Inc,just_below_threshold
-PV1032162,Falcon Laboratories Partners,just_below_threshold
-PV1032368,Liberty Laboratories Corp,split_payment
-PV1032369,Liberty Laboratories Corp,split_payment
-PV1032370,Liberty Laboratories Corp,split_payment
-PV1032371,Liberty Laboratories Corp,split_payment
-PV1032395,Riverside Laboratories Partners,just_below_threshold
-PV1032787,Quantum Engineering,duplicate_exact
-PV1032809,Union Plumbing Partners,split_payment
-PV1032915,Union Plumbing Partners,split_payment
-PV1032916,Union Plumbing Partners,split_payment
-PV1033041,Union Plumbing Partners,split_payment
-PV1033145,Crescent Supply Corp,vendor_outlier
-PV1033261,Ironwood Supply Partners,split_payment
-PV1033340,Ironwood Supply Partners,split_payment
-PV1033443,Ironwood Supply Partners,split_payment
-PV1033444,Ironwood Supply Partners,split_payment
-PV1033523,Delta Electric Corp,duplicate_near
-PV1033942,Sterling Builders Co.,negative_amount
-PV1034035,Silverline Software Partners,duplicate_exact
-PV1034456,Ironwood Buil LLC,duplicate_lookalike
-PV1034626,Delta Consulting Partners,duplicate_near
-PV1034760,Keystone Landscaping Corp,duplicate_exact
-PV1034838,Falcon Laboratories Partners,just_below_threshold
-PV1035206,Oakridge Janitorial,duplicate_exact
-PV1035380,Beacon Legal Services Partners,vendor_outlier
-PV1035418,Ironwood Printing LLC,duplicate_near
-PV1035575,Silverline Builders Inc,split_payment
-PV1035576,Silverline Builders Inc,split_payment
-PV1035577,Silverline Builders Inc,split_payment
-PV1035647,Northfield Analytics Corp,split_payment
-PV1035831,Keystone Office Products,new_vendor_large
-PV1035845,Northfield Analytics Corp,split_payment
-PV1036007,Sterling Builders Co.,weekend_holiday
-PV1036015,Crescent Software Partners,vendor_outlier
-PV1036071,Redwood Insurance Broers LLC,duplicate_lookalike
-PV1036088,Union Electric,round_amount
-PV1036421,Evergreen Medical,duplicate_exact
-PV1036610,Falcon Laboratories Partners,just_below_threshold
-PV1036797,Union Legal Services Inc,negative_amount
-PV1036972,Redwood Consulting,duplicate_exact
-PV1036994,Redwood Insurance Brokers LLC,weekend_holiday
-PV1037046,Juniper Supply Inc,round_amount
-PV1037182,Liberty Laboratories Corp,duplicate_exact
-PV1037540,Lakeshore Logistics Group,split_payment
-PV1037549,Meridian Security,duplicate_near
-PV1037571,Redwood Insurance Brokers LLC,vendor_outlier
-PV1037711,Lakeshore Logistics Group,split_payment
-PV1037767,Bluewater Engineering LLC,duplicate_exact
-PV1037771,Cardinal Insurance Brokers Group,duplicate_near
-PV1037959,Westgate Staffing Corp,duplicate_near
-PV1037980,Eastside Supply Co.,duplicate_near
-PV1038030,Patriot Logistics Co.,new_vendor_large
-PV1038206,Juniper Analytics Group West,duplicate_near
-PV1038761,Summit Office Products Group West,split_payment
-PV1038762,Summit Office Products Group West,split_payment
-PV1039273,Trident Security,negative_amount
-PV1039305,Falcon Office Products Corp,duplicate_near
-PV1039402,Cardinal Paving Co.,round_amount
-PV1039748,Liberty Laboratories Corp,vendor_outlier
-PV1040090,Sterling Builders Co.,duplicate_exact
-PV1040392,Redwood Catering Corp,split_payment
-PV1040393,Redwood Catering Corp,split_payment
-PV1040394,Redwood Catering Corp,split_payment
-PV1040698,Redwood Catering Corp,split_payment
-PV1040749,Ironwood Printing LLC,round_amount
-PV1040764,Meridian Catering LLC,just_below_threshold
-PV1041205,Redwood Laboratories LLC,duplicate_exact
-PV1041539,Bluewater Uniforms Co.,split_payment
-PV1041621,Bluewater Uniforms Co.,split_payment
-PV1041758,Falcon Paving Partners,vendor_outlier
-PV1041788,Midway Engineering Partners,vendor_outlier
-PV1041803,Oakridge Janitorial,duplicate_exact
-PV1041835,Summit Engineering Co.,split_payment
-PV1041855,Bluewater Uniforms Co.,split_payment
-PV1041856,Bluewater Uniforms Co.,split_payment
-PV1041921,Northstar Janitorial Group,just_below_threshold
-PV1042071,Summit Engineering Co.,split_payment
-PV1042381,Summit Engineering Co.,split_payment
-PV1042389,Silverline Software Partners,weekend_holiday
-PV1042439,Liberty Laboratories Corp,negative_amount
-PV1042749,Orchard Staffing LLC,split_payment
-PV1042750,Orchard Staffing LLC,split_payment
-PV1042751,Orchard Staffing LLC,split_payment
-PV1042752,Orchard Staffing LLC,split_payment
-PV1042811,Harbor Security Co.,vendor_outlier
-PV1042833,Meridian Conslting Partners,duplicate_lookalike
-PV1043130,Lakshore Staffing,duplicate_lookalike
-PV1043197,Delta Insurance Brokers Corp,duplicate_near
-PV1043269,Silverline Plumbing,just_below_threshold
-PV1043332,Ironwood Office Products Partners,duplicate_near
-PV1043419,Delta Catering Partners,split_payment
-PV1043420,Delta Catering Partners,split_payment
-PV1043638,Summit lumbing Group,duplicate_lookalike
-PV1043873,Redwood Roofing,weekend_holiday
-PV1043874,Sterling Builders Co.,weekend_holiday
-PV1043977,Crescent Electric Group,duplicate_near
-PV1044256,Sterling Builders Co.,duplicate_exact
-PV1044633,Orchard Medical Co.,duplicate_exact
-PV1044864,Evergreen Paving Corp,negative_amount
-PV1044893,Lakeshore Roofing Corp,duplicate_near
-PV1045241,Quantum Legal Services Co.,weekend_holiday
-PV1045242,Sterling Builders Co.,weekend_holiday
-PV1045243,Summit Office Products Group West,weekend_holiday
-PV1045505,Liberty Security Partners,duplicate_near
+PV1000079,Union Logistics Inc,split_payment
+PV1000229,Riverside Consulting LLC,round_amount
+PV1000246,Union Logistics Inc,split_payment
+PV1000327,Prairie Janitorial Group,weekend_holiday
+PV1000328,Union Logistics Inc,weekend_holiday
+PV1000445,Meridian Janitorial Partners,vendor_outlier
+PV1000647,Lakeshore Uniforms,duplicate_exact
+PV1000648,Liberty Laboratories LLC,round_amount
+PV1000673,Quantum Plumbing Corp,duplicate_exact
+PV1000702,Apex Laboratories Corp,round_amount
+PV1000747,Meridian Towing Corp,vendor_outlier
+PV1001017,Westgate Insurance Brokers Corp,weekend_holiday
+PV1001385,Sterling Towing Corp,split_payment
+PV1001398,Vantage Electric Co.,weekend_holiday
+PV1001401,Apex Staffing Group,vendor_outlier
+PV1001440,Northstar Roofing Co.,just_below_threshold
+PV1001454,Pioneer Legal Services LLC,duplicate_exact
+PV1001464,Sterling Towing Corp,split_payment
+PV1001465,Sterling Towing Corp,split_payment
+PV1001466,Sterling Towing Corp,split_payment
+PV1001584,Horizon Plumbing Partners,just_below_threshold
+PV1002165,Cardinal Uniforms Group,duplicate_near
+PV1002306,Silverline Office Products Partners,split_payment
+PV1002428,Keystone Uniforms Corp,split_payment
+PV1002429,Keystone Uniforms Corp,split_payment
+PV1002430,Keystone Uniforms Corp,split_payment
+PV1002498,Horizon Plumbing Partners,just_below_threshold
+PV1002544,Silverline Office Products Partners,split_payment
+PV1002646,Granite Builders LLC,negative_amount
+PV1003659,Pioneer Legal Services LLC,split_payment
+PV1003740,Pioneer Legal Services LLC,split_payment
+PV1003822,Pioneer Legal Services LLC,split_payment
+PV1003924,Pioneer Legal Services LLC,split_payment
+PV1004600,Eastside Catering Partners,vendor_outlier
+PV1004648,Sterling Catering Inc,duplicate_near
+PV1005031,Harbor Logistics,duplicate_near
+PV1005039,Juniper Engineering Inc,just_below_threshold
+PV1005097,Vantage Builders Group,weekend_holiday
+PV1005125,Falcon Consulting,new_vendor_large
+PV1005282,Riverside Plumbing Inc,duplicate_exact
+PV1005561,Northfield Plumbing,negative_amount
+PV1005760,Westgate Security Inc,duplicate_near
+PV1005785,Ironwood Roofing Corp,duplicate_exact
+PV1005960,Lakeshore Legal Services Partners,round_amount
+PV1006184,Horizon Plumbing Partners,just_below_threshold
+PV1006397,Silverline Office Products Partners,split_payment
+PV1006398,Silverline Office Products Partners,split_payment
+PV1006399,Silverline Office Products Partners,split_payment
+PV1006757,Northstar Roofing Co.,vendor_outlier
+PV1006790,Oakridge Software Inc,weekend_holiday
+PV1007009,Harbor Logistics,split_payment
+PV1007010,Harbor Logistics,split_payment
+PV1007187,Harbor Logistics,split_payment
+PV1007263,Trident Engineering LLC,duplicate_exact
+PV1007277,Vantage Roofing,weekend_holiday
+PV1007650,Cardinal Supply LLC,new_vendor_large
+PV1007712,Pioneer Uniforms Partners,negative_amount
+PV1007733,Evergreen Electric Co.,weekend_holiday
+PV1008332,Westgate Security Inc,round_amount
+PV1008442,Meridian Engineering Partners,round_amount
+PV1008838,Lakeshore Paving,duplicate_exact
+PV1008882,Summit Landscaping Corp,new_vendor_large
+PV1009231,Horizon Supp,duplicate_lookalike
+PV1009467,Prairie Printing Corp,duplicate_exact
+PV1009474,Sterling Uniforms Group,duplicate_exact
+PV1009480,Union Logistics Inc,vendor_outlier
+PV1009525,Northfield Office Products Co.,duplicate_near
+PV1009826,Redwood Logistics Corp,weekend_holiday
+PV1010085,Bluewater Logistics Co. West,duplicate_exact
+PV1010300,Meridian Medical Corp,just_below_threshold
+PV1010625,Evergree Staffing Group,duplicate_lookalike
+PV1010903,Prairie Printing Corp East,duplicate_near
+PV1011114,Silverline Software,round_amount
+PV1011313,Falcon Plumbing LLC,just_below_threshold
+PV1011408,Falcon Medical Partners,duplicate_near
+PV1011456,Patriot Towing LLC,negative_amount
+PV1011482,Redwood Logistics Corp,weekend_holiday
+PV1011944,Redwood Electric LLC,just_below_threshold
+PV1012074,Lakeshore Insurance Brokers,just_below_threshold
+PV1012082,Midway Plumbing Co.,just_below_threshold
+PV1012120,Vantage Roofing,round_amount
+PV1012298,Redwood Consulting Inc,weekend_holiday
+PV1012616,Redwood Electric LLC,negative_amount
+PV1013148,Northstar Office Products Corp,weekend_holiday
+PV1013176,Harbor Security Co.,duplicate_near
+PV1013310,Westgate Software Corp,vendor_outlier
+PV1013593,Keystone Janitorial Corp,split_payment
+PV1013594,Keystone Janitorial Corp,split_payment
+PV1013595,Keystone Janitorial Corp,split_payment
+PV1013596,Keystone Janitorial Corp,split_payment
+PV1013849,Midway Plumbing Co.,just_below_threshold
+PV1013884,Summit Uniforms LLC,vendor_outlier
+PV1014755,Harbor Landscaping LLC,duplicate_exact
+PV1014962,Northstar Roofing Co.,just_below_threshold
+PV1015492,Summit Logistics,vendor_outlier
+PV1015501,Vantage Catering Corp,new_vendor_large
+PV1015566,Riverside Roofing Partners,duplicate_near
+PV1015601,Falcon Plumbing LLC,just_below_threshold
+PV1015716,Orchard Laboratories Group,just_below_threshold
+PV1015751,Vantage Supply Inc,duplicate_exact
+PV1016043,Orchard Janitorial Co.,duplicate_exact
+PV1016079,Keystone Janitorial Corp,weekend_holiday
+PV1016183,Ironwood Towing Co.,split_payment
+PV1016184,Ironwood Towing Co.,split_payment
+PV1016185,Ironwood Towing Co.,split_payment
+PV1016186,Ironwood Towing Co.,split_payment
+PV1016330,Oakridge Towing,duplicate_near
+PV1016433,Pioneer Legal Services LLC,split_payment
+PV1016434,Pioneer Legal Services LLC,split_payment
+PV1016679,Beacon Paving Inc,duplicate_near
+PV1016845,Union Builders Corp,vendor_outlier
+PV1016918,Redwood Plumbing,negative_amount
+PV1017015,Redwood Medical LLC,new_vendor_large
+PV1017023,Sterling Uniforms Group,split_payment
+PV1017024,Sterling Uniforms Group,split_payment
+PV1017025,Sterling Uniforms Group,split_payment
+PV1017026,Sterling Uniforms Group,round_amount
+PV1017084,Midway Legal Services LLC,round_amount
+PV1017149,Ironwood Buildres Group,duplicate_lookalike
+PV1017768,Westgate Janitorial,duplicate_exact
+PV1017769,Granite Landscaping Inc,weekend_holiday
+PV1017915,Patriot Supply Group,split_payment
+PV1018064,Delta Staffing Co.,round_amount
+PV1018118,Patriot Supply Group,split_payment
+PV1018119,Patriot Supply Group,split_payment
+PV1018270,Lakeshore Software Corp,vendor_outlier
+PV1018675,Redwood Logistics Corp,vendor_outlier
+PV1018778,Union Staffing Co.,negative_amount
+PV1018974,Midway Consulting Inc,split_payment
+PV1018975,Midway Consulting Inc,split_payment
+PV1018976,Midway Consulting Inc,split_payment
+PV1019027,Orchard Engineering Co.,weekend_holiday
+PV1019065,Lakeshore Staffing Group,duplicate_near
+PV1019342,Liberty Laboratories LLC,just_below_threshold
+PV1019354,Midway Consulting Inc,duplicate_near
+PV1019395,Sterling Towing Corp,duplicate_exact
+PV1019620,Liberty Laboratories LLC,just_below_threshold
+PV1019694,Eastside Supply Group,duplicate_exact
+PV1019738,Patriot Engineering Partners,just_below_threshold
+PV1020136,Northstar Roofing Co.,round_amount
+PV1020172,Union Logistics Inc,vendor_outlier
+PV1020719,Meridian Laboratories Corp,split_payment
+PV1020720,Meridian Laboratories Corp,split_payment
+PV1020721,Meridian Laboratories Corp,split_payment
+PV1020861,Harbor Security Co.,weekend_holiday
+PV1020894,Meridian Software,split_payment
+PV1020895,Meridian Software,split_payment
+PV1021153,Juniper Engineering Inc,just_below_threshold
+PV1021357,Prairie Printing Corp West,negative_amount
+PV1021405,Evergreen Catering Partners,duplicate_near
+PV1021458,Redwood Catering,split_payment
+PV1021557,Redwood Catering,split_payment
+PV1021637,Redwood Catering,split_payment
+PV1021672,Crescent Engineering Partners,split_payment
+PV1021673,Crescent Engineering Partners,split_payment
+PV1021738,Crescent Engineering Partners,split_payment
+PV1021829,Crescent Engineering Partners,split_payment
+PV1021837,Evergreen Logistics Co.,duplicate_exact
+PV1022090,Orchard Software,round_amount
+PV1022106,Redwood Electric LLC,just_below_threshold
+PV1022690,Harbor Analytics Partners,round_amount
+PV1022793,Ironwood Supply Inc,vendor_outlier
+PV1022812,Midway Staffing Inc,vendor_outlier
+PV1022916,Pioneer Insurance Brokers,duplicate_near
+PV1023044,Cardinal Plumbing Inc,split_payment
+PV1023045,Cardinal Plumbing Inc,split_payment
+PV1023149,Cardinal Plumbing Inc,split_payment
+PV1023155,Evergreen Medical Group,vendor_outlier
+PV1023196,Patriot Supply Group,split_payment
+PV1023197,Patriot Supply Group,split_payment
+PV1023208,Redwood Electric LLC,vendor_outlier
+PV1023231,Cardinal Plumbing Inc,split_payment
+PV1023311,Pioneer Consulting Co.,weekend_holiday
+PV1023407,Cardinal Staffing Corp,round_amount
+PV1023425,Granite Insurance Brokers Group,round_amount
+PV1023463,Prairie Janitorial Group,round_amount
+PV1023478,Sterling Catering Inc,round_amount
+PV1023699,Northstar Office Products Corp,duplicate_near
+PV1023703,Orchard Janitorial Co.,duplicate_near
+PV1023799,Juniper Towing Group,vendor_outlier
+PV1023977,Falcon Security Corp,new_vendor_large
+PV1024147,Vantage Landscaping Goup,duplicate_lookalike
+PV1024318,Northstar Office Products Corp,round_amount
+PV1024335,Redwood Electric LLC,vendor_outlier
+PV1024386,Horizon Security Partners,negative_amount
+PV1024488,Midway Plumbing Co.,just_below_threshold
+PV1024508,Silverline Paving LLC,vendor_outlier
+PV1024694,Granite Towing Inc,weekend_holiday
+PV1025011,Orchard Laboratories Group,just_below_threshold
+PV1025188,Patriot Engineering Partners,round_amount
+PV1025207,Redwood Electric LLC,just_below_threshold
+PV1025274,Lakeshore Software Corp,split_payment
+PV1025353,Lakeshore Software Corp,split_payment
+PV1025416,Beacon Paving Inc,split_payment
+PV1025417,Beacon Paving Inc,split_payment
+PV1025990,Lakeshore Software Corp,split_payment
+PV1026051,Cardinal Legal Services Corp,duplicate_exact
+PV1026077,Keystone Uniforms Corp,split_payment
+PV1026078,Keystone Uniforms Corp,split_payment
+PV1026257,Keystone Uniforms Corp,split_payment
+PV1026347,Keystone Uniforms Corp,split_payment
+PV1026426,Harbor Logistics,duplicate_near
+PV1026482,Union Logistics Inc,split_payment
+PV1026483,Union Logistics Inc,split_payment
+PV1026484,Union Logistics Inc,split_payment
+PV1026490,Vantage Supply Inc,duplicate_exact
+PV1026509,Delta Builders Group,vendor_outlier
+PV1026566,Redwood Electric LLC,duplicate_exact
+PV1026682,Westgate Security Inc,duplicate_near
+PV1026748,Prairie Engineering Partners,duplicate_exact
+PV1026929,Prairie Janitorial Group,split_payment
+PV1026930,Prairie Janitorial Group,split_payment
+PV1026931,Prairie Janitorial Group,split_payment
+PV1026932,Prairie Janitorial Group,split_payment
+PV1027166,Lakeshore Uniforms,round_amount
+PV1027482,Meridian Medical Corp,just_below_threshold
+PV1027762,Falcon Plumbing LLC,just_below_threshold
+PV1027788,Meridian Medical Corp,just_below_threshold
+PV1027960,Granite Catering Corp,duplicate_near
+PV1028345,Union Roofing Group,duplicate_near
+PV1028432,Sterling Uniforms Group,split_payment
+PV1028433,Sterling Uniforms Group,split_payment
+PV1028434,Sterling Uniforms Group,split_payment
+PV1028738,Sterling Staffing Corp,duplicate_near
+PV1029152,Northstar Software Co.,duplicate_near
+PV1029183,Sterling Insurance Brokers Partners,round_amount
+PV1029458,Cardinal Towing,negative_amount
+PV1029822,Union Roofing Group,duplicate_exact
+PV1030408,Keystone Insurance Brokers Inc,split_payment
+PV1030492,Keystone Insurance Brokers Inc,split_payment
+PV1030530,Pioneer Legal Services LLC,split_payment
+PV1030703,Keystone Insurance Brokers Inc,split_payment
+PV1030770,Crescent Janitorial Inc,new_vendor_large
+PV1030919,Pioneer Legal Services LLC,split_payment
+PV1031013,Pioneer Consulting Co.,vendor_outlier
+PV1031094,Orchard Laboratories Group,just_below_threshold
+PV1031267,Horizon Plumbing Partners,just_below_threshold
+PV1031332,Vantage Roofing,negative_amount
+PV1031350,Falcon Plumbing LLC,just_below_threshold
+PV1031512,Vantage Supply Inc,duplicate_near
+PV1031619,Evergreen Analytics Corp,weekend_holiday
+PV1032113,Oakridge Seurity LLC,duplicate_lookalike
+PV1032227,Riverside Towing Inc,vendor_outlier
+PV1032324,Union Catering Group,new_vendor_large
+PV1032511,Evergreen ElectricC o.,duplicate_lookalike
+PV1032594,Crescent Engineering Partners,round_amount
+PV1032615,Falcon Office Products Group,duplicate_near
+PV1033059,Northstar Roofing Co.,duplicate_exact
+PV1033184,Sterling Office Products Co.,vendor_outlier
+PV1033336,Lakeshore Uniforms,duplicate_near
+PV1033371,Prairie Janitorial Group,duplicate_near
+PV1033413,Granite Security Corp,vendor_outlier
+PV1033883,Northstar Towing Group,new_vendor_large
+PV1033896,Pioneer Printing aPrtners,duplicate_lookalike
+PV1033916,Union Logistics Inc,round_amount
+PV1034326,Harbor Security Co.,duplicate_near
+PV1034758,Summit Logistics,split_payment
+PV1034759,Summit Logistics,split_payment
+PV1034782,Falcon Logistics Partners,vendor_outlier
+PV1034876,Apex Staffing Group,duplicate_near
+PV1035268,Summit Logistics,split_payment
+PV1035659,Quantum Towing Co.,negative_amount
+PV1035685,Apex Insurance Brokers Inc,new_vendor_large
+PV1035767,Redwood Electric LLC,duplicate_near
+PV1035799,Vantage Supply Inc,round_amount
+PV1036110,Redwood Electric LLC,round_amount
+PV1036146,Cardinal Insurance Brokers,vendor_outlier
+PV1036350,Evergreen Analytics Corp,duplicate_near
+PV1036801,Patriot Janitorial Co.,split_payment
+PV1036802,Patriot Janitorial Co.,split_payment
+PV1036803,Patriot Janitorial Co.,split_payment
+PV1036804,Patriot Janitorial Co.,split_payment
+PV1037206,Patriot Towing LLC,negative_amount
+PV1037337,Vantage Supply Inc,split_payment
+PV1037339,Northfield Builders LLC,weekend_holiday
+PV1037356,Eastside Landscaping Group,new_vendor_large
+PV1037422,Riverside Janitorial Co.,split_payment
+PV1037435,Vantage Supply Inc,split_payment
+PV1037522,Quantum Towing Co.,duplicate_near
+PV1037624,Bluewater Builders Corp,negative_amount
+PV1037627,Cardinal Legal Services Corp,split_payment
+PV1037628,Cardinal Legal Services Corp,split_payment
+PV1037629,Cardinal Legal Services Corp,split_payment
+PV1037630,Cardinal Legal Services Corp,split_payment
+PV1037809,Riverside Janitorial Co.,split_payment
+PV1037826,Bluewater Consulting Co.,weekend_holiday
+PV1038053,Riverside Janitorial Co.,split_payment
+PV1038345,Meridian Supply,duplicate_exact
+PV1038458,Orchard Towing,vendor_outlier
+PV1038746,Patriot Towing LLC,duplicate_exact
+PV1038970,Westgate Security Inc,split_payment
+PV1038971,Westgate Security Inc,split_payment
+PV1038976,Bluewater Secu LLC,duplicate_lookalike
+PV1039066,Westgate Security Inc,split_payment
+PV1039319,Northfield Roofing Inc,negative_amount
+PV1039507,Midway Plumbing Co.,just_below_threshold
+PV1039616,Quantum Logistics Partners,new_vendor_large
+PV1039734,Apex Staffing Group,split_payment
+PV1039735,Apex Staffing Group,split_payment
+PV1039736,Apex Staffing Group,split_payment
+PV1039737,Apex Staffing Group,split_payment
+PV1039741,Bluewater Builders Corp,duplicate_exact
+PV1039799,Northstar Roofing Co.,just_below_threshold
+PV1039913,Quantum Engineering,just_below_threshold
+PV1040099,Ironwood Legal Services LLC,duplicate_exact
+PV1040526,Westgate Insurance Brokers Corp,round_amount
+PV1040632,Apex Staffing Group,duplicate_near
+PV1040888,Quanum Security Inc,duplicate_lookalike
+PV1040979,Pioneer Legal Services LLC,duplicate_near
+PV1042153,Sterling Uniforms Group,weekend_holiday
+PV1042501,Bluewater Software LLC,vendor_outlier
+PV1042530,Harbor Security Co.,vendor_outlier
+PV1042724,Beacon Legal Services Co.,split_payment
+PV1042803,Riverside Landscaping Group,duplicate_exact
+PV1042894,Riverside Roofing Partners,duplicate_near
+PV1043013,Horizon Builders Group,negative_amount
+PV1043077,Silverline Analytics Co.,duplicate_near
+PV1043094,Beacon Legal Services Co.,split_payment
+PV1043095,Beacon Legal Services Co.,split_payment
+PV1043178,Redwood Logistics Corp,negative_amount
+PV1043267,Northstar Roofing Co.,just_below_threshold
+PV1043530,EastsideT owing Co.,duplicate_lookalike
+PV1043606,Northstar Office Products Corp,weekend_holiday
+PV1043653,Liberty Engineering,negative_amount
+PV1043686,Sterling Staffing Corp,duplicate_exact
+PV1043738,Lakeshore Paving,round_amount
+PV1043743,Liberty Roofing Corp East,negative_amount
+PV1043993,Bluewater Logistics Co. East,weekend_holiday
+PV1044471,Northfield Medical Co.,duplicate_near
+PV1044559,Harbor Insurance Brokers Group,duplicate_exact
+PV1044805,Patriot Engineering Partners,duplicate_near
+PV1045557,Vantage Roofing,weekend_holiday
+PV1045601,Lakeshore Software Corp,duplicate_near
+PV1045739,Summit Logistics,round_amount
+PV1046069,Ironwood Roofing Corp,negative_amount
+PV1046112,Redwood Electric LLC,round_amount
+PV1046187,Meridian Medical Corps,duplicate_lookalike
+PV1046203,Patriot Legal Services Partners,duplicate_near

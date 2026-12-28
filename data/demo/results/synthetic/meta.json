@@ -2,6 +2,8 @@
   "config": {
     "approval_threshold": 10000.0,
     "materiality": 1000.0,
+    "near_duplicate_min": 250.0,
+    "invoice_amount_tolerance": 0.05,
     "near_duplicate_days": 30,
     "split_window_days": 5,
     "split_min_fraction": 0.25,
@@ -33,15 +35,15 @@
     "low_months": []
   },
   "window_applied": false,
-  "rows_in_file": 67826,
+  "rows_in_file": 68691,
   "rows_excluded": 0,
-  "benford_mad": 0.000752006828954431,
+  "benford_mad": 0.0005223623618762366,
   "benford_conformity": "Close conformity",
-  "benford_n": 45532,
+  "benford_n": 46224,
   "timings": {
-    "map_and_quality": 0.88,
-    "name_matching": 0.18,
-    "tests_and_ranking": 1.66,
-    "total": 3.01
+    "map_and_quality": 0.75,
+    "name_matching": 0.14,
+    "tests_and_ranking": 1.48,
+    "total": 2.59
   }
 }

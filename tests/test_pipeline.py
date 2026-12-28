@@ -78,6 +78,19 @@ def test_flagged_money_is_part_of_what_was_paid(ledger):
     assert result.summary["amount_flagged"] <= result.payments["amount"].clip(lower=0).sum()
 
 
+def test_cancelled_and_catch_all_payments_are_not_tested():
+    raw = pd.DataFrame([
+        ("ACME", 900, "2025-01-02", "1", "Cancelled"), ("ACME", 900, "2025-01-09", "2", "Cleared"),   # reissued check
+        ("BOLT", 900, "2025-01-02", "3", "Cleared"), ("BOLT", 900, "2025-01-09", "4", "Cleared"),     # paid twice
+        ("Miscellaneous Vendor", 900, "2025-01-02", "5", "Cleared"),
+        ("Miscellaneous Vendor", 900, "2025-01-09", "6", "Cleared"),
+    ], columns=["vendor", "amount", "date", "payment_id", "status"])
+    result = run_analysis(raw, {c: c for c in raw}, restrict_to_coverage=False)
+    near = result.exceptions[result.exceptions["test"] == "duplicate_near"]
+    assert near["vendor"].tolist() == ["BOLT"]
+    assert result.summary["payments_analysed"] == 5 and result.summary["placeholder_payments"] == 2
+
+
 def test_save_load_and_excel_export(ledger, tmp_path):
     result = ledger[2]
     save_result(result, tmp_path)
