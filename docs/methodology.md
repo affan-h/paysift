@@ -18,7 +18,7 @@ Every threshold is a field in [`paysift/config.py`](../paysift/config.py).
 |---|---|
 | Exact duplicate | Same vendor, amount and date on two different payments |
 | Duplicate invoice | Same invoice number on two payments, after cleaning (`INV-0042` = `42`, and `437611-REP` = `437611`), with amounts within 5% of each other |
-| Near duplicate | Same vendor and amount within 30 days; 250 or more |
+| Near duplicate | Same vendor and amount within 30 days; 250 or more. Compares whole payments, and each invoice if the file has invoice numbers |
 | Look-alike vendor paid | Same amount within 30 days to two vendor records with almost identical names; 1,000 or more |
 | Split payment | Each part under the limit, total over it, within 5 days, not under a contract, and very unusual for that vendor (Poisson, under 0.5%) |
 | Unusually large | Modified z-score over 3.5 on the log of the amount (Iglewicz & Hoaglin); 10+ payments; 1,000 or more |
@@ -142,14 +142,16 @@ The made-up ledgers have no contract numbers, so the contract rule is not part o
 
 When a vendor is paid twice and gives the money back, some cities write that on the credit, for example "DUP PAYMENT INVOICE". I treated each one as a confirmed duplicate and checked whether PaySift had flagged it. Full detail: [results/real_duplicates.md](../results/real_duplicates.md).
 
-| | Previous version | This version |
+| Corona, CA and Camas, WA | Previous version | This version |
 |---|---:|---:|
-| Confirmed duplicates found, of 40 with both payments in the file | 12 | 14 |
-| Payments flagged as duplicates, of 224,938 | 1,948 | 1,551 |
+| Confirmed duplicates found, of 40 with both payments in the file | 12 | 21 |
+| Payments flagged as duplicates, of 224,938 | 1,948 | 2,090 |
 
-- **How the rules were chosen:** I improved them using payments from Richmond, VA and Fulton County, GA, then scored them once on Corona, CA and Camas, WA. Those two were not used to choose anything.
-- **What it found:** mostly the same invoice number paid on two checks.
-- **What it missed:** in the 26 misses, the matching payments carry different invoice numbers, such as `M26691` and `M26991`, often inside a larger check. The near-duplicate test compares whole checks, so it can't see them.
+- **What made the difference:** the near-duplicate test used to compare whole checks. An invoice paid again inside a bigger check, or under a different number (`M26691`, then `M26991`), was invisible. Now each invoice is compared too.
+- **This is not an independent score.** I made that change after looking at the misses in these two cities. The rules before it, chosen on Richmond, VA and Fulton County, GA, found 14.
+- **A city not used to choose anything:** in Baton Rouge, LA it found 2 of 2, where the previous version found 0. That is too few to prove much. Moreno Valley, CA had no confirmed duplicate with both payments in the file.
+- **What it still misses:** duplicates more than 30 days apart, under 250, or for an amount the vendor bills regularly. Catching those would add many more false alarms.
+- **What I tried and dropped:** flagging invoice numbers that differ by one digit. On real files that mostly catches ordinary numbered bills, such as `SCAN1901` and `SCAN1903`.
 - **What this can't show:** how many of the other flags are wrong. It is also a small sample of duplicates that somebody had already noticed.
 
 ## City of Chicago (real data)
@@ -205,7 +207,7 @@ Ranking adjusters or branches instead of vendors would be a natural next step. P
 ## Limitations
 
 - **False alarms are only measured on made-up data.** The ledgers rest on my assumptions about what normal and problem payments look like.
-- **An invoice paid again under a different number is often missed,** especially when it sits inside a larger check. This is the main thing to improve next.
+- **About half of the known real duplicates are still missed.** See the check above for which ones.
 - **The approval limit is an assumption.** The cities don't publish one, so 10,000 is a placeholder.
 - **Limited fields.** No invoice numbers, bank details or approver names in the city data. That rules out the strongest tests, such as two vendors sharing a bank account.
 - **"New vendor" means new in the file.**

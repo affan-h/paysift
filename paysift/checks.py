@@ -95,7 +95,7 @@ def _sql(con: duckdb.DuckDBPyConnection, query: str, test: str) -> pd.DataFrame:
 
 # Used by both duplicate tests: amounts this vendor is paid on many different days (rent, a day rate).
 STANDING_PRICES = """standing AS (
-            SELECT vendor, amount FROM pay GROUP BY vendor, amount HAVING COUNT(DISTINCT date) >= {days}
+            SELECT vendor, amount FROM {table} GROUP BY vendor, amount HAVING COUNT(DISTINCT date) >= {days}
         )"""
 
 
@@ -106,7 +106,7 @@ STANDING_PRICES = """standing AS (
 # Why: it is the most common way money gets paid twice.
 def duplicate_exact(con, cfg: AnalysisConfig) -> pd.DataFrame:
     return _sql(con, f"""
-        WITH {STANDING_PRICES.format(days=cfg.standing_price_days)},
+        WITH {STANDING_PRICES.format(days=cfg.standing_price_days, table="pay")},
         numbered AS (
             SELECT p.*,
                    ROW_NUMBER() OVER (PARTITION BY vendor, amount, date ORDER BY row_id) AS nth,
@@ -154,19 +154,31 @@ def duplicate_invoice(con, cfg: AnalysisConfig) -> pd.DataFrame:
 
 
 # 3. NEAR DUPLICATE. Same vendor and amount, up to 30 days apart.
+# If the file has invoice numbers, each invoice is compared too, not only whole checks. So an invoice paid
+# again inside a bigger check, or under a different number, is still found.
 # Why: an invoice that looks unpaid is often sent, and paid, a second time.
 def duplicate_near(con, cfg: AnalysisConfig) -> pd.DataFrame:
+    invoices = ""
+    if "invoice_number" in con.execute("SELECT * FROM lines LIMIT 0").df():
+        invoices = """UNION
+            SELECT l.vendor, l.payment_row, p.date, round(SUM(l.amount), 2), p.amount
+            FROM lines l JOIN pay p ON p.row_id = l.payment_row WHERE l.invoice_number IS NOT NULL
+            GROUP BY l.vendor, l.payment_row, l.invoice_number, p.date, p.amount"""
     return _sql(con, f"""
-        WITH {STANDING_PRICES.format(days=cfg.standing_price_days)},
+        WITH bills AS (                    -- whole payments, plus the invoices inside them
+            SELECT vendor, row_id, date, amount, amount AS payment_total FROM pay {invoices}
+        ), {STANDING_PRICES.format(days=cfg.standing_price_days, table="bills")},
         candidates AS (
-            SELECT p.* FROM pay p ANTI JOIN standing s USING (vendor, amount) WHERE amount >= {cfg.near_duplicate_min}
+            SELECT b.* FROM bills b ANTI JOIN standing s USING (vendor, amount) WHERE amount >= {cfg.near_duplicate_min}
         )
         SELECT b.vendor, b.row_id, b.date, b.amount, 'NEAR-' || MIN(a.row_id) AS group_key,
                'Same amount paid to this vendor ' || date_diff('day', MAX(a.date), b.date)
-                 || ' days earlier' AS detail
+                 || ' days earlier, in row ' || arg_max(a.row_id, a.date) AS detail
         FROM candidates a JOIN candidates b
-          ON a.vendor = b.vendor AND a.amount = b.amount
-         AND b.date > a.date AND b.date <= a.date + INTERVAL {cfg.near_duplicate_days} DAY
+          ON a.vendor = b.vendor AND a.amount = b.amount AND a.row_id <> b.row_id
+         AND b.date BETWEEN a.date AND a.date + INTERVAL {cfg.near_duplicate_days} DAY
+         AND (b.date > a.date              -- on the same day, two equal payments are already an exact duplicate
+              OR (b.row_id > a.row_id AND b.payment_total <> a.payment_total))
         GROUP BY b.vendor, b.row_id, b.date, b.amount
     """, "duplicate_near")
 
@@ -176,7 +188,7 @@ def duplicate_near(con, cfg: AnalysisConfig) -> pd.DataFrame:
 # and tests that look at one vendor at a time cannot see it.
 def duplicate_lookalike(con, cfg: AnalysisConfig) -> pd.DataFrame:
     return _sql(con, f"""
-        WITH {STANDING_PRICES.format(days=cfg.standing_price_days)},
+        WITH {STANDING_PRICES.format(days=cfg.standing_price_days, table="pay")},
         candidates AS (
             SELECT p.*, cluster_id FROM pay p JOIN alike USING (vendor)
             ANTI JOIN standing s USING (vendor, amount) WHERE amount >= {cfg.materiality}

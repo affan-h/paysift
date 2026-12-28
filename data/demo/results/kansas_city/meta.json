@@ -43,9 +43,9 @@
   "benford_conformity": "Acceptable conformity",
   "benford_n": 29279,
   "timings": {
-    "map_and_quality": 2.77,
-    "name_matching": 3.91,
-    "tests_and_ranking": 10.61,
-    "total": 18.27
+    "map_and_quality": 2.03,
+    "name_matching": 2.04,
+    "tests_and_ranking": 4.76,
+    "total": 9.23
   }
 }

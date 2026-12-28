@@ -56,6 +56,17 @@ def test_duplicate_invoice_suffixes_and_amounts(run, first, second, amount, flag
     assert run(duplicate_invoice, rows, CFG)["row_id"].tolist() == ([2] if flagged else [])
 
 
+def test_near_duplicate_finds_an_invoice_inside_a_bigger_check():
+    pay = make_pay([{"vendor": "A", "amount": 512.76, "date": "2025-01-02"},
+                    {"vendor": "A", "amount": 5940.41, "date": "2025-01-09"}])
+    lines = pd.DataFrame([("A", 1, 512.76, "M26691"), ("A", 2, 512.76, "M26991"), ("A", 2, 5427.65, "M27000")],
+                         columns=["vendor", "payment_row", "amount", "invoice_number"])
+    lines["date"] = lines["payment_row"].map(pay.set_index("row_id")["date"])
+    con = connect(pay, lines)
+    assert duplicate_near(con, CFG)[["row_id", "amount"]].values.tolist() == [[2, 512.76]]
+    con.close()
+
+
 def test_near_duplicate_covers_small_payments(run):
     rows = [{"vendor": v, "amount": a, "date": d} for v, a in [("A", 740.0), ("B", 40.0)]
             for d in ("2025-01-02", "2025-01-09")]

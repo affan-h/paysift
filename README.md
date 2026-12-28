@@ -12,7 +12,7 @@ Auditors can't check every payment. PaySift runs 12 standard audit tests on a pa
 
 - **Real data:** PaySift cut 190,647 City of Chicago payments ($20.44B) to a review list of 5,505 (2.89%). Of these, 400 were flagged by several tests, so a reviewer starts there. For ordinary vendors the full list is $457.1M of $11.44B.
 - **Accuracy on made-up data:** on 10 made-up ledgers with 3,353 planted problems, 80% of the payments flagged by several tests were planted problems (49% to 93% depending on the ledger). So were 30% of the review list as a whole, against 0.7% for picking at random. It found 71% of the planted duplicates, splits and unusually large payments. These ledgers were not used to choose the rules.
-- **Checked against real duplicates:** two cities record the credits they got back for duplicate payments. PaySift found 14 of the 40 confirmed duplicates where both payments are in the file (35%). It mostly misses invoices paid again under a different invoice number. [Details](results/real_duplicates.md)
+- **Checked against real duplicates:** two cities record the credits they got back for duplicate payments. PaySift found 21 of the 40 confirmed duplicates where both payments are in the file, up from 12 before I studied what it missed. In a third city, not used to improve the rules, it found 2 of 2, which is too few to prove much. [Details](results/real_duplicates.md)
 - **Fewer false alarms:** the split-payment rules cut false alarms from 48,651 to 2,739. The trade-off is that they find 53% of planted splits instead of 89%.
 - **A data error caught:** Kansas City's documentation swaps two amount columns. Using the wrong one would overstate spending 17 times.
 
@@ -54,7 +54,7 @@ streamlit run streamlit_app.py     # web app, with demo data included
 pytest                             # tests
 ```
 
-To reproduce the results from the saved data, run `validate.py`, `run_real.py` and `kc_amount_columns.py` in `scripts/`. `check_real_duplicates.py` downloads its two files first. `fetch_data.py` downloads newer data, which gives different numbers.
+To reproduce the results from the saved data, run `validate.py`, `run_real.py` and `kc_amount_columns.py` in `scripts/`. `check_real_duplicates.py` downloads its three files first. `fetch_data.py` downloads newer data, which gives different numbers.
 
 ## Limitations
 
@@ -64,4 +64,4 @@ To reproduce the results from the saved data, run `validate.py`, `run_real.py` a
 - The $10,000 approval limit is an assumption, because the cities don't publish theirs. You can change it in the app.
 - The city data has no invoice numbers, bank details or approver names, which rules out some stronger tests.
 
-Data comes from the City of Chicago and Kansas City, MO open data portals. The check on real duplicates uses data from Corona, CA and Camas, WA.
+Data comes from the City of Chicago and Kansas City, MO open data portals. The check on real duplicates uses data from Corona, CA, Camas, WA and Baton Rouge, LA.
