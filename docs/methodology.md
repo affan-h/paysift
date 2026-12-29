@@ -91,7 +91,7 @@ To avoid an exam that only asks what the rules already know:
 | Flagged by one main test only | 5,156 | 20% |
 | Whole list | 6,192 | 30% |
 
-Public city data has no invoice numbers. Without the invoice test, 78% of payments with several signals were right.
+Chicago and Kansas City publish no invoice numbers. Without the invoice test, 78% of payments with several signals were right.
 
 The previous version reported 92% for several tests, on seeds 201-210. On these new seeds that same version gets 82%, so most of the drop is the ledgers and about 2 points are the new rules, which find slightly more problems (71% against 70%). One ledger, seed 310, gets only 49%, because one busy vendor whose normal bills sit just under the limit causes 82 of its 91 false alarms.
 
@@ -209,7 +209,7 @@ Ranking adjusters or branches instead of vendors would be a natural next step. P
 - **False alarms are only measured on made-up data.** The ledgers rest on my assumptions about what normal and problem payments look like.
 - **About half of the known real duplicates are still missed.** See the check above for which ones.
 - **The approval limit is an assumption.** The cities don't publish one, so 10,000 is a placeholder.
-- **Limited fields.** No invoice numbers, bank details or approver names in the city data. That rules out the strongest tests, such as two vendors sharing a bank account.
+- **Limited fields.** None of the city files have bank details or approver names, and Chicago and Kansas City have no invoice numbers. That rules out the strongest tests, such as two vendors sharing a bank account.
 - **"New vendor" means new in the file.**
 - **Similar names can be different organisations.** They are listed for review and never merged.
 
