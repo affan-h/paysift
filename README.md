@@ -6,7 +6,7 @@ Auditors can't check every payment. PaySift runs 12 standard audit tests on a pa
 
 **[Live demo](https://paysift.streamlit.app)** · [How it works in detail](docs/methodology.md) · ![tests](https://github.com/affan-h/paysift/actions/workflows/tests.yml/badge.svg)
 
-![Overview of City of Chicago payments](docs/images/overview.png)
+![PaySift checking Kansas City's 2025 payments, recorded on the live demo](docs/images/demo.gif)
 
 ## Key results
 
@@ -37,6 +37,12 @@ payments file (CSV / Excel)
 
 **Why points and not machine learning?** An auditor has to explain why a vendor is on the list, and I found only a few dozen confirmed real errors, too few to learn from.
 
+**The overview for the City of Chicago**
+
+![Overview of City of Chicago payments](docs/images/overview.png)
+
+**Why one vendor was flagged**
+
 ![Why one vendor was flagged](docs/images/vendor.png)
 
 ## Built with
@@ -62,6 +68,6 @@ To reproduce the results from the saved data, run `validate.py`, `run_real.py` a
 - The check on real duplicates is small, and it only covers duplicates that a city noticed. How many flags on real data are false alarms is unknown.
 - Catch-all vendor names such as "Miscellaneous Vendor" are not tested, because they stand for many different payees. The app shows how many payments that leaves out.
 - The $10,000 approval limit is an assumption, because the cities don't publish theirs. You can change it in the app.
-- The city data has no invoice numbers, bank details or approver names, which rules out some stronger tests.
+- None of the city files have bank details or approver names, and Chicago and Kansas City have no invoice numbers. That rules out some stronger tests.
 
 Data comes from the City of Chicago and Kansas City, MO open data portals. The check on real duplicates uses data from Corona, CA, Camas, WA and Baton Rouge, LA.
