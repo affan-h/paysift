@@ -1,7 +1,9 @@
 import pandas as pd
 import pytest
 
+from paysift import run_analysis
 from paysift.checks import connect
+from paysift.demo import DATASETS, load_raw
 
 
 def make_pay(rows: list[dict]) -> pd.DataFrame:
@@ -15,6 +17,11 @@ def make_pay(rows: list[dict]) -> pd.DataFrame:
     if "first_seen" not in df:
         df["first_seen"] = df.groupby("vendor")["date"].transform("min")
     return df
+
+
+@pytest.fixture(scope="session")
+def synthetic():
+    return run_analysis(load_raw("synthetic"), DATASETS["synthetic"].mapping, restrict_to_coverage=False)
 
 
 @pytest.fixture

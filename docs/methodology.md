@@ -221,4 +221,4 @@ Ranking adjusters or branches instead of vendors would be a natural next step. P
 | pandas and scipy | Adding up lines, scoring, Benford tables and Poisson probabilities |
 | rapidfuzz | Fast comparison of 26,000 vendor names |
 | Points, not machine learning | Easy to explain, and there are too few confirmed errors to train on |
-| Saved demo results | The demo opens instantly; changing a setting runs the full analysis again |
+| Every demo runs live | Nothing is computed in advance, so what you see is the real work, step by step. Chicago takes the longest |

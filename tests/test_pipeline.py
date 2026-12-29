@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from api.main import app
 from paysift import run_analysis
 from paysift.config import MAIN_TESTS
-from paysift.demo import DATASETS, load_result, save_result
+from paysift.demo import DATASETS
 from paysift.export import build_workbook
 from paysift.files import read_table
 from paysift.scoring import priority, review_list, score_vendors
@@ -91,12 +91,24 @@ def test_cancelled_and_catch_all_payments_are_not_tested():
     assert result.summary["payments_analysed"] == 5 and result.summary["placeholder_payments"] == 2
 
 
-def test_save_load_and_excel_export(ledger, tmp_path):
+def test_a_run_reports_every_step_and_always_gives_the_same_result():
+    """One check with several repeated invoices must show the same amount every time: the largest."""
+    rows = [("ACME", amount, day, check, f"A-{amount}") for check, day in (("1", "2025-01-02"), ("2", "2025-03-03"))
+            for amount in range(300, 340)]
+    raw = pd.DataFrame(rows, columns=["vendor", "amount", "date", "payment_id", "invoice_number"]).astype(str)
+    steps = []
+    runs = [run_analysis(raw, {c: c for c in raw}, restrict_to_coverage=False, step=lambda *s: steps.append(s))
+            for _ in range(3)]
+    for again in runs[1:]:
+        pd.testing.assert_frame_equal(runs[0].exceptions, again.exceptions)
+    assert review_list(runs[0].exceptions)["amount"].tolist() == [339]
+    finished = [s[0] for s in steps if len(s) == 2]
+    assert len(finished) == 3 * 17 and [s[0] for s in steps if len(s) == 1] == finished
+
+
+def test_excel_export(ledger):
     result = ledger[2]
-    save_result(result, tmp_path)
-    again = load_result(tmp_path)
-    assert again.summary == result.summary
-    wb = openpyxl.load_workbook(io.BytesIO(build_workbook(again, "test")))
+    wb = openpyxl.load_workbook(io.BytesIO(build_workbook(result, "test")))
     assert {"Summary", "Payments to Review", "Vendor Ranking", "Exceptions", "Methodology", "Benford"} <= set(wb.sheetnames)
     assert {"Reviewer", "Status", "Review notes", "Why flagged"} <= {c.value for c in wb["Exceptions"][1]}
     assert wb["Exceptions"].max_row == len(result.exceptions) + 1

@@ -1,7 +1,7 @@
 """PaySift web app.   Run with: streamlit run streamlit_app.py
 
 The sidebar has three pages:
-    Review payments      pick a dataset, then: overview, vendors to review, payments to review
+    Review payments      pick a dataset and run the tests, then: overview, vendors to review, payments to review
                          (and known duplicates, for the two cities that label them)
     How accurate is it?  results on real confirmed duplicates and on made-up ledgers
     Upload your file     run PaySift on your own payments
@@ -11,6 +11,8 @@ Colours and charts are in app_style.py.
 """
 
 import json
+import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import pandas as pd
@@ -30,47 +32,63 @@ from paysift import AnalysisConfig, run_analysis
 from paysift.ai import draft_memo, get_api_key, suggest_mapping_ai
 from paysift.checks import TEST_LABELS, TEST_SHORT
 from paysift.config import FIELD_DESCRIPTIONS, MAIN_TESTS, REQUIRED_FIELDS, SEVERAL_SIGNALS, STANDARD_FIELDS
-from paysift.demo import DATASETS, RESULTS_DIR, load_raw, load_result
+from paysift.demo import DATASETS, load_raw
 from paysift.export import build_workbook, methodology_frame
 from paysift.files import read_table
 from paysift.insights import headline_findings, money, plain_reasons, test_summary
+from paysift.known import compare_with_labels
 from paysift.mapping import suggest_mapping
+from paysift.pipeline import AnalysisResult
 from paysift.scoring import review_list
 
 ROOT = Path(__file__).resolve().parent
 REVIEW, ACCURACY, UPLOAD = PAGES = ["Review payments", "How accurate is it?", "Upload your file"]
 TABS = ["Overview", "Vendors to review", "Payments to review"]
 DOLLARS = st.column_config.NumberColumn(format="dollar")
+KEEP_RUNS = 3
 AI_LIMIT = 10  # Gemini requests per visit, so one visitor cannot use up a shared key
 
 
 # ------------------------------------------------------------------ getting a result
 
 
-@st.cache_resource(show_spinner=False)
-def saved_result(key: str):
-    """Demo results are computed in advance, so the app opens instantly."""
-    return load_result(RESULTS_DIR / key)
+@st.cache_resource(show_spinner="Opening the file...", max_entries=2)
+def open_file(key: str) -> pd.DataFrame:
+    return load_raw(key)
 
 
-@st.cache_resource(show_spinner="Re-running the tests with your settings (Chicago takes about 30 seconds)...",
-                   max_entries=6)
-def rerun_demo(key: str, settings: str):
-    config = AnalysisConfig(**json.loads(settings))
-    return run_analysis(load_raw(key), DATASETS[key].mapping, config, restrict_to_coverage=not DATASETS[key].whole_file)
+@dataclass
+class Run:
+    """One finished analysis, kept for this visit."""
+
+    result: AnalysisResult
+    log: list[str]
+    seconds: float
+    known: pd.DataFrame | None  # confirmed duplicates, for the cities that label them
 
 
-def get_result(dataset: str, config: AnalysisConfig):
-    if dataset == "upload":
-        up = st.session_state["upload"]
-        if up["config"] != config:  # settings changed since the last run
-            with st.spinner("Re-running the tests with your settings..."):
-                up["result"] = run_analysis(up["raw"], up["mapping"], config, restrict_to_coverage=up["restrict"])
-                up["config"] = config
-        return up["result"]
-    if config == AnalysisConfig():
-        return saved_result(dataset)
-    return rerun_demo(dataset, config.model_dump_json())
+def run_live(key: str, raw: pd.DataFrame, mapping: dict, config: AnalysisConfig, restrict: bool) -> None:
+    """Run the analysis now and show each step as it finishes. Nothing is computed in advance."""
+    start, log = time.perf_counter(), []
+    with st.status("Starting...", expanded=True) as status:
+        def step(doing: str, result: str | None = None) -> None:
+            if result is None:
+                status.update(label=f"{doing}...", expanded=True)
+            else:
+                log.append(f"{doing}: **{result}**")
+                st.markdown(text(f"✓ {log[-1]}"))
+
+        result, known = run_analysis(raw, mapping, config, restrict_to_coverage=restrict, step=step), None
+        if key in DATASETS and DATASETS[key].known_duplicates:
+            step("Compare with the city's own labels")
+            known = compare_with_labels(result, raw, mapping)
+            found, missed = ((known["result"] == r).sum() for r in ("Found", "Missed"))
+            step("Compare with the city's own labels", f"{found} of {found + missed} confirmed duplicates found")
+    runs = st.session_state.setdefault("runs", {})
+    runs.pop(key, None)
+    runs[key] = Run(result, log, time.perf_counter() - start, known)
+    while len(runs) > KEEP_RUNS:  # results are large, so only the latest are kept
+        runs.pop(next(iter(runs)))
 
 
 def ai_allowed() -> bool:
@@ -304,9 +322,7 @@ def exceptions_table(flags: pd.DataFrame) -> None:
 # ------------------------------------------------------------------ tab 4: known duplicates (two cities only)
 
 
-def known_duplicates(city: str) -> None:
-    cases = real_cases()
-    cases = cases[cases["city"] == city]
+def known_duplicates(cases: pd.DataFrame) -> None:
     n = cases["result"].value_counts()
     found, missed, unclear = (int(n.get(r, 0)) for r in ("Found", "Missed", "Can't be checked"))
     st.markdown(f"#### PaySift found {found} of {found + missed} confirmed duplicates that can be checked.")
@@ -317,13 +333,7 @@ def known_duplicates(city: str) -> None:
                                                                                        format="YYYY-MM-DD"),
                                 "text": "what the city wrote",
                                 "explanation": st.column_config.TextColumn("why found or missed", width="large")})
-    st.caption(f"For {unclear} more, the two payments can't be matched in the file, for example when one was made by card. "
-               "Results use the default settings.")
-
-
-@st.cache_data(show_spinner=False)
-def real_cases() -> pd.DataFrame:
-    return pd.read_csv(ROOT / "results" / "real_duplicates.csv", parse_dates=["date"])
+    st.caption(f"For {unclear} more, the two payments can't be matched in the file, for example when one was made by card.")
 
 
 # ------------------------------------------------------------------ page: accuracy
@@ -335,7 +345,8 @@ def accuracy() -> None:
     review, ranked, tests = v["review_list"], v["vendors"], pd.DataFrame(v["tests"])
     st.header("How accurate is it?")
     st.write("PaySift was checked in two ways: on real duplicate payments that cities confirmed, and on made-up ledgers "
-             "with problems planted in them.")
+             "with problems planted in them. These checks cover "
+             f"{v['ledgers']} ledgers and three cities, so they were run beforehand with the default settings.")
 
     st.subheader("1. Real duplicate payments")
     st.markdown(f"**It found {real['found']} of the {real['both']} duplicates confirmed by Corona and Camas.** Before "
@@ -435,7 +446,7 @@ def upload(config: AnalysisConfig, api_key: str | None) -> None:
     file_key = f"{file.name}_{file.size}"
     ai_guess = st.session_state.get(f"ai_{file_key}", {})
     if guess.confident:
-        st.write("PaySift matched these automatically. Check them, then run the analysis.")
+        st.write("PaySift matched these automatically. Check them, then run the tests.")
     else:
         st.warning("PaySift is not sure about these matches, so please check each one.")
         if api_key:
@@ -471,15 +482,13 @@ def upload(config: AnalysisConfig, api_key: str | None) -> None:
         st.error(f"Please match the required fields: {', '.join(missing)}")
     elif len(set(mapping.values())) < len(mapping):
         st.error("Each column can only be used once.")
-    elif st.button("Run analysis", type="primary"):
+    elif st.button("Run the 12 tests", type="primary"):
         try:
-            with st.spinner("Checking the data and running the 12 tests..."):
-                result = run_analysis(raw, mapping, config, restrict_to_coverage=restrict)
+            run_live("upload", raw, mapping, config, restrict)
         except Exception as error:
             st.error(f"The analysis failed: {error}")
             return
-        st.session_state["upload"] = {"name": file.name, "raw": raw, "mapping": mapping, "restrict": restrict,
-                                      "config": config, "result": result}
+        st.session_state["upload"] = {"name": file.name, "raw": raw, "mapping": mapping, "restrict": restrict}
         st.session_state["show_upload"] = True
         st.rerun()
 
@@ -507,29 +516,66 @@ def main() -> None:
     if page == UPLOAD:
         return upload(config, api_key)
 
-    result = get_result(dataset, config)
-    labelled = dataset != "upload" and DATASETS[dataset].known_duplicates
-
     if dataset == "upload":
-        title, about = st.session_state["upload"]["name"], "Your uploaded file"
+        up = st.session_state["upload"]
+        title, about, notes = up["name"], "Your uploaded file", None
+        raw, mapping, restrict = up["raw"], up["mapping"], up["restrict"]
     else:
-        title, about = DATASETS[dataset].title, f"Source: {DATASETS[dataset].source}"
+        ds = DATASETS[dataset]
+        title, about, notes = ds.title, f"Source: {ds.source}", ds.notes
+        raw, mapping, restrict = open_file(dataset), ds.mapping, not ds.whole_file
     left, right = st.columns([4, 1], vertical_alignment="center")
     left.header(title)
-    left.caption(about, help=None if dataset == "upload" else DATASETS[dataset].notes)
-    with right:
-        excel_button(result, f"PaySift review: {title}")
+    left.caption(about, help=notes)
 
-    tabs = st.tabs(TABS + ["Known duplicates"] * labelled, key="tab", on_change="rerun")
+    run = st.session_state.get("runs", {}).get(dataset)
+    progress = st.container()
+    page_body = st.empty()  # so it can be cleared when a new run starts
+    with page_body.container():
+        if run is None:
+            start = before_run(raw, mapping)
+        else:
+            with right:
+                excel_button(run.result, f"PaySift review: {title}")
+            start = after_run(run, config, api_key)
+    if start:
+        page_body.empty()
+        with progress:
+            run_live(dataset, raw, mapping, config, restrict)
+        st.rerun()
+
+
+def before_run(raw: pd.DataFrame, mapping: dict) -> bool:
+    """The file as it arrived, and the button that starts the analysis."""
+    st.markdown(f"#### {len(raw):,} rows, not checked yet")
+    start = st.button("Run the 12 tests", type="primary")
+    st.caption("PaySift works through the whole file while you watch. A large file can take a minute or more.")
+    st.dataframe(raw[list(mapping.values())].sample(min(12, len(raw)), random_state=1), hide_index=True)
+    st.caption("12 rows picked from the file, unchanged, with the columns PaySift uses.")
+    return start
+
+
+def after_run(run: Run, config: AnalysisConfig, api_key: str | None) -> bool:
+    """The results. Returns True if the user asks for a new run."""
+    result, start = run.result, False
+    if config != result.config:
+        left, right = st.columns([4, 1], vertical_alignment="center")
+        left.warning("You changed the settings. The results below still use the old ones.")
+        start = right.button("Run again", type="primary", width="stretch")
+    with st.expander(f"Checked {result.rows_in_file:,} rows in {run.seconds:.1f} seconds. See each step"):
+        st.markdown(text("\n".join(f"{i}. {line}" for i, line in enumerate(run.log, 1))))
+
+    tabs = st.tabs(TABS + ["Known duplicates"] * (run.known is not None), key="tab", on_change="rerun")
     with tabs[0]:
         overview(result)
     with tabs[1]:
         vendors(result, api_key)
     with tabs[2]:
         payments(result)
-    if labelled:
+    if run.known is not None:
         with tabs[3]:
-            known_duplicates(title.split(" (")[0])
+            known_duplicates(run.known)
+    return start
 
 
 main()

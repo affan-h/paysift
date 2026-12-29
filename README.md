@@ -28,7 +28,7 @@ payments file (CSV / Excel)
    4. Add up lines       one check can cover several lines; the tests need whole payments
    5. Run 12 tests       11 are SQL queries, one function each (paysift/checks.py)
    6. Rank results       2 points per main test, 1 per supporting test
-   7. Show results       web app and Excel report
+   7. Show results       web app (runs live, step by step) and Excel report
 ```
 
 **Main and supporting tests.** Six main tests point to a specific problem: exact duplicate, duplicate invoice, near duplicate, the same amount paid to a look-alike vendor record, split payment, unusually large. Only these put a payment on the review list. Six supporting tests, such as round amounts, are weak on their own and only add points.

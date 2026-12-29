@@ -8,7 +8,8 @@ question is: did PaySift flag that payment, using only the payments made before 
 
 The near-duplicate rule was improved after looking at what it missed in Corona and Camas, so those two are no
 longer a fair exam. Baton Rouge was only scored once the rules were final. Its file goes to data/raw (not in the repo).
-Writes results/real_duplicates.md, .json and .csv (one row per confirmed duplicate, shown in the app).
+Writes results/real_duplicates.md, .json and .csv (one row per confirmed duplicate).
+The comparison itself is in paysift/known.py, which the app also runs.
 """
 
 from __future__ import annotations
@@ -27,8 +28,9 @@ sys.path.insert(0, str(ROOT))
 
 import pandas as pd  # noqa: E402
 
-from paysift import AnalysisConfig, run_analysis  # noqa: E402
+from paysift import run_analysis  # noqa: E402
 from paysift.demo import DATASETS, load_raw  # noqa: E402
+from paysift.known import DUPLICATE_TESTS, compare_with_labels  # noqa: E402
 
 RAW = ROOT / "data" / "raw"
 BATON_ROUGE = ("data.brla.gov", "7qhq-wwsg",
@@ -36,9 +38,6 @@ BATON_ROUGE = ("data.brla.gov", "7qhq-wwsg",
                 "payment_id": "check_number", "invoice_number": "invoice_number", "description": "line_item_desc"})
 CITIES = {"Corona, CA": "corona", "Camas, WA": "camas", "Baton Rouge, LA": None}  # city: demo dataset, if bundled
 UNSEEN = "Baton Rouge, LA"  # not used to choose any rule
-CONFIRMED = re.compile(r"DUP(?:LICATE|L)?\.? *(?:PAY|PMT|PYMT|INV|CHECK|CK)|PAID TWICE|PD TWICE|"
-                       r"DOUBLE *(?:PAY|PMT|PD|PAID)", re.I)
-DUPLICATE_TESTS = ["duplicate_exact", "duplicate_invoice", "duplicate_near", "duplicate_lookalike"]
 
 
 def download(domain: str, dataset: str, columns: list[str]) -> pd.DataFrame:
@@ -61,41 +60,6 @@ def download(domain: str, dataset: str, columns: list[str]) -> pd.DataFrame:
     return data
 
 
-def confirmed_duplicates(result, raw: pd.DataFrame, mapping: dict) -> pd.DataFrame:
-    """One row per confirmed duplicate: the vendor, the amount given back, and whether both payments are in the file."""
-    m = {k: raw[v] for k, v in mapping.items()}
-    lines = pd.DataFrame({"raw": m["vendor"].str.strip(), "amount": pd.to_numeric(m["amount"]), "text": m["description"],
-                          "invoice": m["invoice_number"].fillna(""), "payment": m["payment_id"].fillna(""),
-                          "date": pd.to_datetime(m["date"], errors="coerce")})
-    names = result.payments.drop_duplicates("vendor_raw").set_index("vendor_raw")["vendor"]
-    lines["vendor"] = lines["raw"].map(names)
-    marked = lines["text"].fillna("").str.contains(CONFIRMED) | lines["invoice"].str.contains("DUPLICATE", case=False)
-    credits = (lines[marked & (lines["amount"] < 0)].dropna(subset=["vendor", "date"])
-               .groupby(["vendor", "payment", "invoice", "date"], as_index=False)
-               .agg(amount=("amount", "sum"), text=("text", "first")))
-    credits["amount"] = -credits["amount"].round(2)
-    invoices = lines.groupby(["vendor", "payment", "invoice", "date"], as_index=False)["amount"].sum()
-    invoices["amount"] = invoices["amount"].round(2)
-    pairs = credits.merge(invoices, on=["vendor", "amount"], suffixes=("", "_paid"))
-    pairs = pairs[(pairs["date_paid"] <= pairs["date"]) & (pairs["date_paid"] >= pairs["date"] - pd.DateOffset(years=2))]
-    copies = pairs.groupby(["vendor", "payment", "invoice", "date"])["payment_paid"].nunique()
-    credits["both_in_file"] = credits.set_index(["vendor", "payment", "invoice", "date"]).index.map(copies).fillna(0) >= 2
-    billed = invoices.groupby(["vendor", "amount"])["date"].nunique()
-    credits["days_billed"] = pd.MultiIndex.from_frame(credits[["vendor", "amount"]]).map(billed).fillna(0)
-    return credits
-
-
-def explain(c) -> str:
-    """Why a confirmed duplicate was not found, in words."""
-    cfg = AnalysisConfig()
-    reasons = []
-    if c.days_billed >= cfg.standing_price_days:
-        reasons.append("The vendor bills this amount regularly")
-    if c.amount < cfg.near_duplicate_min:
-        reasons.append(f"Under ${cfg.near_duplicate_min:,.0f}")
-    return ". ".join(reasons) or f"More than {cfg.near_duplicate_days} days apart"
-
-
 def check(city: str) -> dict:
     if CITIES[city]:
         raw, mapping = load_raw(CITIES[city]), DATASETS[CITIES[city]].mapping
@@ -103,36 +67,22 @@ def check(city: str) -> dict:
         domain, dataset, mapping = BATON_ROUGE
         raw = download(domain, dataset, list(mapping.values()))
     result = run_analysis(raw, mapping, restrict_to_coverage=False)
-    credits = confirmed_duplicates(result, raw, mapping)
+    cases = compare_with_labels(result, raw, mapping)
     flags = result.exceptions[result.exceptions["test"].isin(DUPLICATE_TESTS)]
-
-    def why(c) -> str | None:
-        """PaySift's reason for flagging this payment before the credit, or None if it did not."""
-        hits = flags[(flags["vendor"] == c.vendor) & ((flags["amount"] - c.amount).abs() < 0.01)
-                     & flags["date"].between(c.date - pd.DateOffset(years=2), c.date)]
-        return None if hits.empty else hits.iloc[0]["detail"]
-
-    credits["why"] = [why(c) for c in credits.itertuples()]
-    credits["found"] = credits["why"].notna()
     return {"city": city, "payments": len(result.payments), "duplicate_flags": flags["row_id"].nunique(),
-            "credits": credits}
+            "cases": cases.assign(city=city)}
 
 
 def main() -> None:
     runs = [check(c) for c in CITIES]
-    cases = pd.concat([r["credits"].assign(city=r["city"]) for r in runs], ignore_index=True)
-    cases["result"] = cases["found"].map({True: "Found", False: "Missed"}).where(cases["both_in_file"], "Can't be checked")
-    cases["explanation"] = [c.why if c.result == "Found" else explain(c) if c.result == "Missed"
-                            else "The two payments can't be matched in the file" for c in cases.itertuples()]
-    cases["order"] = cases["result"].map({"Found": 0, "Missed": 1, "Can't be checked": 2})
-    cases = cases.sort_values(["city", "order", "amount"], ascending=[True, True, False])
+    cases = pd.concat([r["cases"] for r in runs]).sort_values("city", kind="stable")
     cases[["city", "result", "vendor", "amount", "date", "text", "explanation"]].to_csv(
         ROOT / "results" / "real_duplicates.csv", index=False)
     rows = []
     for r in runs:
-        c = r["credits"]
-        both = c[c["both_in_file"]]
-        rows.append((r["city"], r["payments"], len(c), len(both), int(both["found"].sum()), r["duplicate_flags"]))
+        n = r["cases"]["result"].value_counts()
+        found, missed = n.get("Found", 0), n.get("Missed", 0)
+        rows.append((r["city"], r["payments"], len(r["cases"]), found + missed, found, r["duplicate_flags"]))
     total = pd.DataFrame(rows, columns=["city", "payments", "confirmed", "both", "found", "flagged"])
     unseen = total[total["city"] == UNSEEN].iloc[0]
     s = total[total["city"] != UNSEEN].sum(numeric_only=True)

@@ -7,9 +7,9 @@ Vendor payments with invoice numbers. The city labels some credits as money retu
 ## Headline findings
 
 - 619 of 22,267 payments (2.78%) are on the review list. 63 of them were flagged by several tests, so start there.
-- For ordinary vendors that is $17.2M of $131.1M paid (13.1%). Pension funds, banks and public bodies are counted separately: $93.2K of $93.0M.
+- For ordinary vendors that is $18.0M of $131.1M paid (13.7%). Pension funds, banks and public bodies are counted separately: $94.9K of $93.0M.
 - 62 of 2,402 vendors are High priority. Start with EVERGREEN HOSPITALITY, which triggered 3 of the 12 tests.
-- Ten vendors hold 91% of the flagged vendor money, led by ROTSCHY ($9.7M).
+- Ten vendors hold 90% of the flagged vendor money, led by ROTSCHY ($9.7M).
 - 14 payments repeat the same vendor, amount and day as another payment, most often for EATWELL CAMAS (1).
 - 1 groups of payments stay under the $10,000 approval limit but add up past it.
 - 5 groups of vendors have almost identical names, such as DE NORA WATER TECHNOLOGIES and DENORA WATER TECHNOLOGIES.
@@ -54,12 +54,12 @@ Vendor payments with invoice numbers. The city labels some credits as money retu
 | 2 | WHITNEY EQUIPMENT | 6 | High | Duplicate invoice number (1); Near duplicate (same vendor and amount within days) (1); Credit with no matching payment (1) | $11.1K |
 | 3 | STRIVE WORKPLACE SOLUTIONS | 6 | High | Duplicate invoice number (1); Near duplicate (same vendor and amount within days) (1); Unusually large for this vendor (1) | $2.7K |
 | 4 | GRAINGER | 6 | High | Duplicate invoice number (4); Near duplicate (same vendor and amount within days) (3); Exact duplicate (same vendor, amount and date) (1) | $2.1K |
-| 5 | TYLER TECHNOLOGIES | 5 | High | Near duplicate (same vendor and amount within days) (2); Unusually large for this vendor (2); New vendor with large first payment (1) | $691.3K |
-| 6 | STETTLER SUPPLY | 5 | High | Duplicate invoice number (2); Unusually large for this vendor (1); New vendor with large first payment (1) | $500.2K |
+| 5 | STETTLER SUPPLY | 5 | High | Duplicate invoice number (2); Unusually large for this vendor (1); New vendor with large first payment (1) | $709.3K |
+| 6 | TYLER TECHNOLOGIES | 5 | High | Near duplicate (same vendor and amount within days) (2); Unusually large for this vendor (2); New vendor with large first payment (1) | $691.3K |
 | 7 | INLAND ENVIRONMENTAL RESOURCES | 5 | High | Unusually large for this vendor (4); Near duplicate (same vendor and amount within days) (1); Just below approval limit (10) | $113.8K |
 | 8 | CITY OF CAMAS | 5 | High | Duplicate invoice number (5); Near duplicate (same vendor and amount within days) (1); Paid on a weekend or public holiday (1) | $49.7K |
 | 9 | T MOBILE | 5 | High | Duplicate invoice number (13); Near duplicate (same vendor and amount within days) (1); Paid on a weekend or public holiday (1) | $6.9K |
-| 10 | LIFE ASSIST | 5 | High | Duplicate invoice number (5); Near duplicate (same vendor and amount within days) (3); Just below approval limit (2) | $2.5K |
+| 10 | NW NATURAL | 5 | High | Duplicate invoice number (35); Near duplicate (same vendor and amount within days) (1); Just below approval limit (3) | $4.7K |
 
 ## Benford: most over-represented first two digits
 

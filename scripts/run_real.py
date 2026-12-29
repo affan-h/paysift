@@ -1,9 +1,8 @@
-"""Run PaySift on every bundled dataset, save results for the app and write findings.
+"""Run PaySift on every bundled dataset and write the findings.
 
     python scripts/run_real.py
 
-Writes data/demo/results/<dataset>/ (loaded by the app) and
-results/findings_<dataset>.md + .json (quoted in the README).
+Writes results/findings_<dataset>.md + .json (quoted in the README).
 """
 
 from __future__ import annotations
@@ -18,7 +17,7 @@ sys.path.insert(0, str(ROOT))
 import pandas as pd  # noqa: E402
 
 from paysift import AnalysisConfig, run_analysis  # noqa: E402
-from paysift.demo import DATASETS, RESULTS_DIR, load_raw, save_result  # noqa: E402
+from paysift.demo import DATASETS, load_raw  # noqa: E402
 from paysift.insights import findings_markdown, headline_findings, test_summary  # noqa: E402
 
 # Fixed "today" so re-running on the same snapshot gives the same output.
@@ -31,7 +30,6 @@ def main(keys: list[str] | None = None) -> None:
         raw = load_raw(key)
         result = run_analysis(raw, ds.mapping, AnalysisConfig(),
                               restrict_to_coverage=not ds.whole_file, today=SNAPSHOT_DATE)
-        save_result(result, RESULTS_DIR / key)
         md = findings_markdown(result, f"Findings: {ds.title}", f"Source: {ds.source}\n\n{ds.notes}")
         (ROOT / "results" / f"findings_{key}.md").write_text(md)
         summary = {k: (str(v) if isinstance(v, pd.Timestamp) else v) for k, v in result.summary.items()}
