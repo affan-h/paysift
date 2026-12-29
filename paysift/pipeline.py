@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property
 
 import pandas as pd
 
 from paysift.benford import benford_table, conformity, top_digit_spikes
-from paysift.checks import run_tests
+from paysift.checks import no_step, run_tests
 from paysift.config import SEVERAL_SIGNALS, AnalysisConfig
 from paysift.mapping import standardize
 from paysift.payments import combine_lines
@@ -79,16 +80,25 @@ def run_analysis(
     config: AnalysisConfig | None = None,
     restrict_to_coverage: bool = True,
     today: pd.Timestamp | None = None,
+    step: Callable = no_step,
 ) -> AnalysisResult:
+    """Run everything. `step(doing)` is called when a step starts and `step(doing, result)` when it ends,
+    so the app can show the progress."""
     cfg = config or AnalysisConfig()
     t: dict[str, float] = {}
     t0 = time.perf_counter()
 
+    step("Read the file")
     std, report = standardize(raw, mapping)
+    step("Read the file", f"{len(raw):,} rows")
+    step("Check the data quality")
     raw_dupes = int(raw.duplicated().sum())
     std = add_vendor_keys(std)
     dq = dq_frame(run_quality_checks(std, report, raw_dupes, today))
     t["map_and_quality"] = time.perf_counter() - t0
+    concerns = int(dq["status"].isin(["warn", "fail"]).sum())
+    step("Check the data quality", f"{len(dq)} checks, {concerns} need attention")
+    step("Add up the lines of each payment")
 
     usable = std.dropna(subset=["vendor", "amount", "date"])
     if "status" in usable:
@@ -105,15 +115,22 @@ def run_analysis(
     monthly["analysed"] = (monthly["month"] >= window.start) & (monthly["month"] <= window.end) \
         if applied else True
 
+    left_out = f", {len(raw) - len(analysed):,} unusable or incomplete rows left out" if len(raw) > len(analysed) else ""
+    step("Add up the lines of each payment", f"{len(payments):,} payments{left_out}")
+
     # catch-all names stay in the totals but are not tested (see vendors.PLACEHOLDER)
     testable = payments[payments["payee_type"] != "Placeholder"]
     t1 = time.perf_counter()
+    step("Compare vendor names")
     variants = find_name_variants(testable, cfg.name_similarity)
+    step("Compare vendor names", f"{testable['vendor'].nunique():,} vendors, {len(variants):,} with a look-alike")
     t["name_matching"] = time.perf_counter() - t1
 
     t2 = time.perf_counter()
-    exceptions = run_tests(testable, lines[lines["payee_type"] != "Placeholder"], variants, cfg)
+    exceptions = run_tests(testable, lines[lines["payee_type"] != "Placeholder"], variants, cfg, step)
+    step("Rank the vendors")
     ranking, breakdown = score_vendors(exceptions, payments)
+    step("Rank the vendors", f"{int((ranking['priority'] == 'High').sum()):,} high priority")
     t["tests_and_ranking"] = time.perf_counter() - t2
 
     digits, mad, n = benford_table(payments["amount"], digits=2)

@@ -173,7 +173,7 @@ def duplicate_near(con, cfg: AnalysisConfig) -> pd.DataFrame:
         )
         SELECT b.vendor, b.row_id, b.date, b.amount, 'NEAR-' || MIN(a.row_id) AS group_key,
                'Same amount paid to this vendor ' || date_diff('day', MAX(a.date), b.date)
-                 || ' days earlier, in row ' || arg_max(a.row_id, a.date) AS detail
+                 || ' days earlier, in row ' || last(a.row_id ORDER BY a.date, a.row_id) AS detail
         FROM candidates a JOIN candidates b
           ON a.vendor = b.vendor AND a.amount = b.amount AND a.row_id <> b.row_id
          AND b.date BETWEEN a.date AND a.date + INTERVAL {cfg.near_duplicate_days} DAY
@@ -404,12 +404,20 @@ def connect(payments: pd.DataFrame, lines: pd.DataFrame | None = None,
     return con
 
 
+def no_step(doing: str, result: str | None = None) -> None:
+    """Used when nobody is watching the progress."""
+
+
 def run_tests(payments: pd.DataFrame, lines: pd.DataFrame, variants: pd.DataFrame,
-              cfg: AnalysisConfig) -> pd.DataFrame:
+              cfg: AnalysisConfig, step: Callable = no_step) -> pd.DataFrame:
     if payments.empty:
         return _empty()
     con = connect(payments, lines, variants)
-    frames = [test(con, cfg) for test in SQL_TESTS.values()] + [name_variant(variants)]
+    frames = []
+    for name in TEST_LABELS:
+        step(f"Test: {TEST_SHORT[name]}")
+        frames.append(SQL_TESTS[name](con, cfg) if name in SQL_TESTS else name_variant(variants))
+        step(f"Test: {TEST_SHORT[name]}", f"{len(frames[-1]):,} flagged")
     con.close()
     frames = [f for f in frames if not f.empty]
     if not frames:
@@ -420,7 +428,9 @@ def run_tests(payments: pd.DataFrame, lines: pd.DataFrame, variants: pd.DataFram
     out["date"] = pd.to_datetime(out["date"])
     for col in ("test", "vendor", "group_key", "detail"):
         out[col] = out[col].astype("string")
-    # DuckDB does not promise an order, so sort: the same file must always give the same report
+    # DuckDB does not promise an order, so sort: the same file must always give the same report.
+    # One check can hold several repeated invoices. The largest comes first, and is the one the review list shows.
     out["test"] = pd.Categorical(out["test"], list(TEST_LABELS))
-    out = out.sort_values(["test", "row_id", "vendor"], ignore_index=True)
+    out = out.sort_values(["test", "row_id", "vendor", "amount", "group_key", "detail"],
+                          ascending=[True, True, True, False, True, True], ignore_index=True)
     return out.astype({"test": "string"})

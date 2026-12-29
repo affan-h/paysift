@@ -7,7 +7,7 @@ Vendor payments with invoice numbers. The city labels some credits as money retu
 ## Headline findings
 
 - 5,291 of 202,671 payments (2.61%) are on the review list. 283 of them were flagged by several tests, so start there.
-- For ordinary vendors that is $268.0M of $2.24B paid (11.9%). Pension funds, banks and public bodies are counted separately: $1.2M of $794.6M.
+- For ordinary vendors that is $268.5M of $2.24B paid (12.0%). Pension funds, banks and public bodies are counted separately: $1.2M of $794.6M.
 - 289 of 17,541 vendors are High priority. Start with LENNAR HOMES OF CA, which triggered 5 of the 12 tests.
 - Ten vendors hold 80% of the flagged vendor money, led by CALPERS ($93.1M).
 - 152 payments repeat the same vendor, amount and day as another payment, most often for COUNTY OF RIVERSIDE (41).

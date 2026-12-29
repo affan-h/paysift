@@ -20,8 +20,9 @@ sys.path.insert(0, str(ROOT))
 
 import pandas as pd  # noqa: E402
 
+from paysift import run_analysis  # noqa: E402
 from paysift.ai import ask_gemini, draft_memo, get_api_key, suggest_mapping_ai  # noqa: E402
-from paysift.demo import RESULTS_DIR, load_result  # noqa: E402
+from paysift.demo import DATASETS, load_raw  # noqa: E402
 from paysift.mapping import suggest_mapping  # noqa: E402
 
 VALUES = {
@@ -65,7 +66,7 @@ def main() -> None:
         rules_total, ai_total = rules_total + rules, ai_total + ai
         rows.append(f"| {', '.join(headers)} | {rules} of {len(FIELDS)} | {ai} of {len(FIELDS)} |")
 
-    result = load_result(RESULTS_DIR / "synthetic")
+    result = run_analysis(load_raw("synthetic"), DATASETS["synthetic"].mapping, restrict_to_coverage=False)
     memos = [draft_memo(result, v, key, ask_slowly) for v in result.vendor_ranking["vendor"].iloc[::20].head(12)]
     if any("unavailable" in m.note for m in memos):
         sys.exit("Gemini did not answer every request, so nothing was saved. Try again later.")

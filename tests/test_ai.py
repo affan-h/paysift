@@ -12,7 +12,6 @@ from paysift.ai import (
     step_problem,
     suggest_mapping_ai,
 )
-from paysift.demo import RESULTS_DIR, load_result
 
 DF = pd.DataFrame({"Bnf": ["Acme 42", "Beta"], "Amt": ["10", "20"], "Dt": ["2025-01-01", "2025-01-02"],
                    "Memo": ["a", "b"]})
@@ -44,8 +43,8 @@ def test_claims_numbers_and_accusations_are_rejected(bad):
     assert step_problem(bad)
 
 
-def test_memo_facts_come_from_paysift_and_bad_steps_are_replaced():
-    result = load_result(RESULTS_DIR / "synthetic")
+def test_memo_facts_come_from_paysift_and_bad_steps_are_replaced(synthetic):
+    result = synthetic
     row = result.vendor_ranking.iloc[0]
     seen = []
 
